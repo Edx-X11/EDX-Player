@@ -1,8 +1,10 @@
 # Phones
 
+![EDX Player on Android and on an iPhone](https://raw.githubusercontent.com/Edx-X11/EDX-Player/main/docs/phones.png)
+
 ## Android
 
-1. Download the `.apk` from [releases](https://github.com/Edx-X11/EDX-Player/releases) and open it. Android asks once whether your browser may install apps.
+1. Download the `.apk` from [releases](https://github.com/Edx-X11/EDX-Player/releases) and open it. Android asks once whether your browser may install apps. If its name ends in `test`, take the old one off your phone before installing the next version.
 2. Press **Use this phone's music** and allow it.
 
 It plays with the screen off, and its buttons are on the lock screen, headphones and watches. Share a link from YouTube or any other app to EDX Player to play it. Free music is saved in your **Music** folder.

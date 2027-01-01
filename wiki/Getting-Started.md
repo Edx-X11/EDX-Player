@@ -31,6 +31,7 @@ Drag a panel by its name and it snaps to the others. Hold **Shift** to bring eve
 | Linux, Chromium | Everything in the automated tests |
 | The web version, Chromium | Playing files, the visualiser, coming back later |
 | Android 14 and 16 | On emulators: playing with the screen off, lock screen buttons, the phone's own music, shared links, downloading |
+| iPhone, iOS | On a simulator: playing behind other apps, and going on to the next song there |
 | Searching | The real Audius, Mixcloud, Apple, Internet Archive, Wikimedia Commons and Radio Browser, in the web version |
 | Windows, Mac, FreeBSD | Built, not yet run |
 | Firefox and Safari | Not yet |
