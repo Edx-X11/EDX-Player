@@ -48,7 +48,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: 'pictures-android-${{ matrix.api }}', path: shots, retention-days: 7 }
   iphone:
-    runs-on: macos-15
+    runs-on: macos-15-intel # GitHub often has none of its Apple ones to spare
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
