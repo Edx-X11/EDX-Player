@@ -163,6 +163,21 @@ func free(song []byte) http.Handler {
 					"extmetadata": map[string]any{"Artist": map[string]any{"value": "<a href='x'>Somebody &amp; Kind</a>"}, "LicenseUrl": map[string]any{"value": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"}}}}}
 			}
 			say(map[string]any{"query": map[string]any{"pages": []any{v("Somebody & Kind - 02 - Loch Commons.mp3", 40), v("Loch, said aloud.mp3", 2)}}})
+		case strings.Contains(p, "Slow") && r.Header.Get("Range") == "": // breaks half way, and can be picked up again
+			w.Header().Set("Content-Type", "audio/mpeg")
+			w.Header().Set("Content-Length", strconv.Itoa(len(song)))
+			for o := 0; o < len(song)*2/3; o += 16 << 10 {
+				w.Write(song[o:min(len(song), o+16<<10)])
+				w.(http.Flusher).Flush()
+				time.Sleep(150 * time.Millisecond)
+			}
+			if !strings.Contains(p, "Slow2") {
+				panic(http.ErrAbortHandler)
+			}
+			<-r.Context().Done()
+		case strings.Contains(p, "Slow"):
+			w.Header().Set("Content-Type", "audio/mpeg")
+			http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(song))
 		case strings.Contains(p, "Astray"):
 			http.Redirect(w, r, "https://example.com/song.mp3", 302)
 		case strings.Contains(p, "Page"):

@@ -63,7 +63,7 @@ func (instead) RoundTrip(r *http.Request) (*http.Response, error) {
 	return far.Transport.RoundTrip(q)
 }
 
-func (s *Server) fetch(ctx context.Context, u string, l []string) (*http.Response, error) {
+func (s *Server) fetch(ctx context.Context, u string, l []string, from int64) (*http.Response, error) {
 	x, err := url.Parse(u)
 	if err != nil || !among(x, l) {
 		return nil, errors.New("that isn't a place EDX Player searches")
@@ -73,6 +73,9 @@ func (s *Server) fetch(ctx context.Context, u string, l []string) (*http.Respons
 		return nil, err
 	}
 	q.Header.Set("User-Agent", "EDX-Player/"+s.Info.Version+" (+https://github.com/Edx-X11/EDX-Player)")
+	if from > 0 {
+		q.Header.Set("Range", fmt.Sprintf("bytes=%d-", from))
+	}
 	c := &http.Client{Transport: instead{}, CheckRedirect: func(r *http.Request, was []*http.Request) error {
 		if len(was) > 6 || !among(r.URL, l) {
 			return errors.New("it was sent somewhere else")
@@ -90,7 +93,7 @@ func (s *Server) fetch(ctx context.Context, u string, l []string) (*http.Respons
 		a.Body.Close()
 		return nil, errors.New(x.Hostname() + " says that's enough for now. Try again in a while")
 	}
-	if a.StatusCode != http.StatusOK {
+	if a.StatusCode != http.StatusOK && !(from > 0 && a.StatusCode == http.StatusPartialContent && strings.HasPrefix(a.Header.Get("Content-Range"), fmt.Sprintf("bytes %d-", from))) {
 		a.Body.Close()
 		return nil, fmt.Errorf("%s answered %d", x.Hostname(), a.StatusCode)
 	}
@@ -100,7 +103,7 @@ func (s *Server) fetch(ctx context.Context, u string, l []string) (*http.Respons
 func (s *Server) freeLook(ctx context.Context, u string) (any, error) {
 	ctx, off := context.WithTimeout(ctx, 30*time.Second)
 	defer off()
-	a, err := s.fetch(ctx, u, libraries)
+	a, err := s.fetch(ctx, u, libraries, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -231,7 +234,7 @@ func (s *Server) bring(ctx context.Context, u string, f map[string]string, g *go
 	if err != nil {
 		return "", errors.New("the folder for downloads couldn't be made")
 	}
-	a, err := s.fetch(ctx, u, keepers)
+	a, err := s.fetch(ctx, u, keepers, 0)
 	if err != nil {
 		return "", err
 	}
@@ -258,31 +261,64 @@ func (s *Server) bring(ctx context.Context, u string, f map[string]string, g *go
 	defer os.Remove(t.Name())
 	defer t.Close()
 	b, told := make([]byte, 64<<10), time.Time{}
-	idle := time.AfterFunc(time.Minute, func() { a.Body.Close() })
-	defer idle.Stop()
-	for {
-		n, err := a.Body.Read(b)
-		idle.Reset(time.Minute)
-		if g.N == 0 && n > 0 && strings.HasPrefix(http.DetectContentType(b[:n]), "text/") {
-			return "", errors.New("what came back wasn't a song")
-		}
-		if n > 0 {
-			if _, e := t.Write(b[:n]); e != nil {
-				return "", errors.New("it couldn't be written. Is the disk full?")
+	for try := 0; ; { // a line that breaks is picked up where it stopped
+		from, body := g.N, a.Body
+		idle := time.AfterFunc(time.Minute, func() { body.Close() })
+		err := error(nil)
+		for err == nil {
+			var n int
+			n, err = body.Read(b)
+			idle.Reset(time.Minute)
+			if g.N == 0 && n > 0 && strings.HasPrefix(http.DetectContentType(b[:n]), "text/") {
+				idle.Stop()
+				return "", errors.New("what came back wasn't a song")
 			}
-			if g.N += int64(n); g.N > most {
-				return "", errors.New("that's too big to be a song")
+			if n > 0 {
+				if _, e := t.Write(b[:n]); e != nil {
+					idle.Stop()
+					return "", errors.New("it couldn't be written. Is the disk full?")
+				}
+				if g.N += int64(n); g.N > most {
+					idle.Stop()
+					return "", errors.New("that's too big to be a song")
+				}
+			}
+			if time.Since(told) > 250*time.Millisecond {
+				told = time.Now()
+				s.tell("free", *g)
 			}
 		}
-		if time.Since(told) > 250*time.Millisecond {
-			told = time.Now()
-			s.tell("free", *g)
-		}
-		if err == io.EOF {
+		idle.Stop()
+		body.Close()
+		if err == io.EOF && (g.Of == 0 || g.N >= g.Of) {
 			break
 		}
-		if err != nil {
-			return "", errors.New("the connection was lost part way")
+		if g.N > from {
+			try = 0
+		}
+		for {
+			if try++; try > 5 || g.Of == 0 || g.N == 0 || ctx.Err() != nil {
+				return "", errors.New("the connection was lost part way")
+			}
+			select {
+			case <-time.After(time.Duration(try) * 2 * time.Second):
+			case <-ctx.Done():
+				return "", ctx.Err()
+			}
+			n, err := s.fetch(ctx, u, keepers, g.N)
+			if err != nil {
+				continue
+			}
+			if n.StatusCode != http.StatusPartialContent { // it only gives the whole thing, so start again
+				if _, err := t.Seek(0, io.SeekStart); err != nil || t.Truncate(0) != nil {
+					n.Body.Close()
+					return "", errors.New("it couldn't be written. Is the disk full?")
+				}
+				g.N = 0
+			}
+			a = n
+			defer a.Body.Close()
+			break
 		}
 	}
 	if g.N == 0 || (g.Of > 0 && g.N != g.Of) {

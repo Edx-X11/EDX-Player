@@ -62,7 +62,7 @@ final class Model: ObservableObject {
     func begin() {
         if begun { // the system may have closed our port while we slept
             page.web.evaluateJavaScript("typeof Phone === 'object' && Phone.away(false)")
-            Deck.shared.say()
+            Deck.shared.say(back: true)
             DispatchQueue.global().async { let u = Core.wake(); DispatchQueue.main.async { if let u, !u.hasPrefix(self.page.home) { self.page.open(u) } } }
             return
         }
@@ -88,7 +88,7 @@ final class Model: ObservableObject {
         var out: [String: String] = [:]
         func keep() { try? JSONSerialization.data(withJSONObject: out).write(to: Core.documents.appendingPathComponent("try.json")) }
         for t in stride(from: 24.0, through: 64, by: 5) { DispatchQueue.main.asyncAfter(deadline: .now() + t) { out["at \(Int(t))"] = "\(UIApplication.shared.applicationState == .active ? "in front" : "behind") \(Deck.shared.title) \(Int(Deck.shared.time)) \(Deck.shared.playing)"; keep() } }
-        for t in [74.0] { DispatchQueue.main.asyncAfter(deadline: .now() + t) { self.page.web.evaluateJavaScript("JSON.stringify([Player.deck.time,Player.paused,document.hidden,Player.now.title])") { v, e in out["back"] = "\(v ?? "nothing")"; keep() } } }
+        for t in [95.0] { DispatchQueue.main.asyncAfter(deadline: .now() + t) { self.page.web.evaluateJavaScript("JSON.stringify([Player.deck.time,Player.paused,document.hidden,Player.now.title])") { v, e in out["back"] = "\(v ?? "nothing")"; keep() } } }
         for (t, name, js) in steps {
             DispatchQueue.main.asyncAfter(deadline: .now() + t) {
                 self.page.web.evaluateJavaScript(js) { v, e in

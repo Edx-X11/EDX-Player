@@ -105,8 +105,8 @@ final class Deck: NSObject {
         return true
     }
 
-    func say(error: String? = nil, ended: Bool = false) {
-        guard !id.isEmpty, !asleep else { return }
+    func say(error: String? = nil, ended: Bool = false, back: Bool = false) {
+        guard !id.isEmpty, !asleep || back else { return }
         var m: [String: Any] = ["id": id, "pos": time, "playing": want && error == nil && !ended, "moved": moved, "live": live]
         if let d = player.currentItem?.duration.seconds, d.isFinite { m["dur"] = d }
         if let error { m["error"] = error; want = false }
