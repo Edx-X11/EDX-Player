@@ -13,7 +13,7 @@ They're saved in your **Music** folder, in a folder called **EDX Player**, and a
 | Place | What's there |
 |---|---|
 | [Internet Archive](https://archive.org/details/netlabels), the netlabels | Small labels that give their releases away |
-| [Free Music Archive](https://archive.org/details/freemusicarchive), as the Internet Archive kept it | Nearly 9,000 albums of every kind |
+| [Free Music Archive](https://archive.org/details/freemusicarchive), as the Internet Archive kept it | About 8,000 albums of every kind |
 | [Audius](https://audius.co) | New songs, where the artist has turned downloading on |
 | [Incompetech](https://incompetech.com) | Kevin MacLeod's 1,400 pieces, heard in half the videos on the internet. In the apps only |
 | [Jamendo](https://www.jamendo.com) | The biggest of them. Press **Add Jamendo** and paste a client ID, which is free |
