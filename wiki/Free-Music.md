@@ -13,7 +13,7 @@ They're saved in your **Music** folder, in a folder called **EDX Player**, and a
 | Place | What's there |
 |---|---|
 | [Internet Archive](https://archive.org/details/netlabels), the netlabels | Small labels that give their releases away |
-| [Openverse](https://openverse.org/) | Jamendo, Wikimedia Commons, Freesound and ccMixter |
+| [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Audio_files_of_music) | Recordings anyone may use, from the people behind Wikipedia |
 
 Only songs with a Creative Commons or public domain licence are shown. Nobody's computer is searched, and nothing is shared from yours.
 

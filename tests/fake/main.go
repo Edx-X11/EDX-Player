@@ -142,9 +142,13 @@ func free(song []byte) http.Handler {
 			}
 			small := f("01 Bonnie_64kb.mp3", "Bonnie Loch", "64Kbps MP3", "derivative")
 			small["original"] = "01 Bonnie.mp3"
-			say(map[string]any{"files": []any{f("01 Bonnie.mp3", "Bonnie Loch", "VBR MP3", "original"), small, f("02 Astray.mp3", "Loch Astray", "VBR MP3", "original"), f("03 Page.mp3", "Loch Page", "VBR MP3", "original"), f("04 Slow.mp3", "Loch Slow", "VBR MP3", "original"), map[string]any{"name": "cover.jpg", "format": "JPEG"}}})
-		case h == "api.openverse.org":
-			say(map[string]any{"page_count": 1, "results": []any{map[string]any{"title": "Loch <b>Commons</b>", "creator": "Somebody Kind", "url": "https://upload.wikimedia.org/a/b/song.mp3", "license_url": "https://creativecommons.org/publicdomain/zero/1.0/", "duration": 40000, "source": "wikimedia_audio", "foreign_landing_url": "https://commons.wikimedia.org/x"}}})
+			say(map[string]any{"files": []any{f("01 Bonnie.mp3", "01 Bonnie Loch", "VBR MP3", "original"), small, f("02 Astray.mp3", "Loch Astray", "VBR MP3", "original"), f("03 Page.mp3", "Loch Page", "VBR MP3", "original"), f("04 Slow.mp3", "Loch Slow", "VBR MP3", "original"), map[string]any{"name": "cover.jpg", "format": "JPEG"}}})
+		case h == "commons.wikimedia.org":
+			v := func(n string, d float64) map[string]any {
+				return map[string]any{"title": "File:" + n, "index": 1, "videoinfo": []any{map[string]any{"url": "https://upload.wikimedia.org/a/b/song.mp3?utm_source=x", "duration": d, "size": len(song), "descriptionurl": "https://commons.wikimedia.org/x",
+					"extmetadata": map[string]any{"Artist": map[string]any{"value": "<a href='x'>Somebody &amp; Kind</a>"}, "LicenseUrl": map[string]any{"value": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"}}}}}
+			}
+			say(map[string]any{"query": map[string]any{"pages": []any{v("Somebody & Kind - 02 - Loch Commons.mp3", 40), v("Loch, said aloud.mp3", 2)}}})
 		case strings.Contains(p, "Astray"):
 			http.Redirect(w, r, "https://example.com/song.mp3", 302)
 		case strings.Contains(p, "Page"):

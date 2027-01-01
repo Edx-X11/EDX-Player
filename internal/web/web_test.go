@@ -181,7 +181,7 @@ func TestVRChat(t *testing.T) {
 }
 
 func TestFreeMusic(t *testing.T) {
-	for u, want := range map[string]bool{"https://archive.org/download/a/b.mp3": true, "https://ia800.us.archive.org/x.mp3": true, "https://prod-1.storage.jamendo.com/?trackid=1": true, "https://upload.wikimedia.org/a.ogg": true,
+	for u, want := range map[string]bool{"https://archive.org/download/a/b.mp3": true, "https://ia800.us.archive.org/x.mp3": true, "https://upload.wikimedia.org/a.ogg": true,
 		"http://archive.org/a.mp3": false, "https://archive.org.example.com/a.mp3": false, "https://notarchive.org/a.mp3": false, "https://archive.org@example.com/a.mp3": false, "https://archive.org:8443/a.mp3": false, "https://x.upload.wikimedia.org/a": false, "file:///etc/passwd": false, "https://127.0.0.1/a.mp3": false} {
 		x, err := url.Parse(u)
 		if got := err == nil && among(x, keepers); got != want {

@@ -22,8 +22,8 @@ import (
 // Free music: songs their makers let everyone have. Searches and downloads only go to the places below, and a
 // redirect to anywhere else is refused.
 var (
-	libraries = []string{"archive.org", "api.openverse.org"}
-	keepers   = []string{".archive.org", ".jamendo.com", ".freesound.org", ".ccmixter.org", "upload.wikimedia.org"}
+	libraries = []string{"archive.org", "commons.wikimedia.org"}
+	keepers   = []string{".archive.org", "upload.wikimedia.org"}
 	slots     = make(chan bool, 3) // three at a time
 	gets      sync.Map             // downloads under way: key -> cancel
 	writing   sync.Mutex

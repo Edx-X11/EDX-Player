@@ -33,5 +33,6 @@ Drag a panel by its name and it snaps to the others. Hold **Shift** to bring eve
 | Windows, Mac, FreeBSD | Built, not yet run |
 | Firefox and Safari | Not yet |
 | YouTube, SoundCloud, Spotify, Discord, VRChat, Radio Browser, LRCLIB | With stand-ins only, not the real services |
+| Free music | The real Internet Archive and Wikimedia Commons, in the web version: searching and playing. Downloading into the library with stand-ins |
 | Torrents | Between two programs on one computer, not with a public swarm |
 | Winamp skins | With Rose 97 only |
