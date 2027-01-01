@@ -2,8 +2,8 @@
 'use strict';
 const Player = (() => {
   const D = Sound.decks; let list = [], at = -1, on = 0, blend = null, ready = null, loop = null, sleepAt = 0, past = [], counted = false, tries = 0, token = 0;
-  const S = () => Settings.v, deck = () => D[on], other = () => D[1 - on], now = () => deck().item, mixes = i => i && i.kind !== 'spotify', changed = soon(() => { tellAll('queue'); keep(); }, 30);
-  const keep = soon(() => Store.save('queue', { list: list.slice(0, 2000).map(slim), at, t: now() && !deck().live ? Math.floor(deck().time) : 0 }), 1500), slim = i => { const { words, looked, failed, ...o } = i; return o; };
+  const S = () => Settings.v, deck = () => D[on], other = () => D[1 - on], now = () => deck().item, mixes = i => i && i.kind !== 'spotify', changed = soon(() => { tellAll('queue'); keep(); spot(); }, 30);
+  const keep = saving(() => Store.save('queue', { list: list.slice(0, 20000).map(slim), at }), 600), /** Where you are is saved by itself, so a long queue isn't written again and again. */ spot = saving(() => Store.save('spot', { at, id: list[at]?.id, t: now() && !deck().live ? Math.floor(deck().time) : 0 }), 1200), slim = i => { const { words, looked, failed, ...o } = i; return o; };
 
   /** Starts something: a place in the queue. */
   async function play(n, from = 0) {
@@ -51,7 +51,7 @@ const Player = (() => {
     const d = deck(), i = d.item; step(); if (!i || d.paused) return; const t = d.time, long = d.duration; if (loop?.b && (t >= loop.b || t < loop.a - 1)) d.seek(loop.a);
     if (sleepAt && Date.now() > sleepAt) { sleepAt = 0; d.pause(); toast('Good night. The sleep timer stopped the music.', null, 60000); return; }
     if (!counted && t > 30 && (t > 240 || t > long / 2 || (d.live && t > 30))) { counted = true; tellAll('heard', i); }
-    if (!d.live && Number.isFinite(long) && !loop && !blend && long > 5) { const left = (long - t) / d.rate, f = Math.min(S().fade, long / 3), n = nextOf(); if (n != null && n !== at && left < f + 15 && left > .5) prepare(n); if (f && left <= f && left > 1 && ready?.ok) start(left - .15); } if (Math.floor(t) % 10 === 0) keep();
+    if (!d.live && Number.isFinite(long) && !loop && !blend && long > 5) { const left = (long - t) / d.rate, f = Math.min(S().fade, long / 3), n = nextOf(); if (n != null && n !== at && left < f + 15 && left > .5) prepare(n); if (f && left <= f && left > 1 && ready?.ok) start(left - .15); } if (Math.floor(t) % 10 === 0) spot();
   }, 60);
   hear('deck', ({ deck: d, e }) => {
     if (d !== deck()) return; if (e === 'ended') { if (blend) return; if (S().repeat === 'one') { d.seek(0); d.play(); } else next(false); } else if (e === 'error') { if (d.starting || !d.item || (!d.ext && !d.el.getAttribute('src'))) return; if (d.live && !d.ext && (d.item.again = (d.item.again || 0) + 1) < 6) { const i = d.item; toast('The station dropped out. Trying again…', null, 3000); return setTimeout(() => { if (d.item === i) { const n = at; play(n); } }, 2500 * d.item.again); } if (!d.ext) return; d.item.failed = true; toast(`${d.item.title}: ${d.ext?.error || 'it stopped working.'}`, null, 8000); if (++tries < 5 && nextOf() != null) setTimeout(() => d === deck() && next(), 1500); } if (e === 'playing' && d.item) { d.item.again = 0; } if (['play', 'pause', 'durationchange', 'playing', 'waiting'].includes(e)) tellAll('state'); if (e === 'seeked') tellAll('seek');
@@ -66,7 +66,7 @@ const Player = (() => {
   const ahead = (most = 200) => { if (S().repeat === 'one') return []; if (S().shuffle) { nextOf(); return bag.slice(0, most).map(id => list.find(x => x.id === id)).filter(Boolean); } const l = list.slice(at + 1).filter(i => !i.failed); return (S().repeat === 'all' ? [...l, ...list.slice(0, at + 1)] : l).slice(0, most); };
   return {
     caught, ahead,
-    async restore() { const q = await Store.load('queue', null); if (!q?.list?.length) return; list = q.list; at = clamp(q.at ?? 0, 0, list.length - 1); resumeAt = S().resume ? q.t || 0 : 0; tellAll('queue'); tellAll('now', null); },
+    async restore() { const q = await Store.load('queue', null), p = await Store.load('spot', null); if (!q?.list?.length) return; list = q.list; if (p?.id && list[p.at]?.id === p.id) Object.assign(q, p); at = clamp(q.at ?? 0, 0, list.length - 1); resumeAt = S().resume ? q.t || 0 : 0; tellAll('queue'); tellAll('now', null); },
     play, next, prev, toggle, stop, seek, add, replace, remove, move, clear, prepare, get list() { return list; }, get at() { return at; }, get now() { return now(); }, get waiting() { return now() || list[at]; }, get deck() { return deck(); }, get other() { return other(); }, get blend() { return blend; }, get ready() { return ready; }, get resumeAt() { return now() ? 0 : resumeAt; }, get paused() { return deck().paused; },
     /** The mixer moved the crossfader all the way across by hand: that deck leads now. */
     adopt(d) { const was = deck(); if (d === was || !d.item) return; blend = null; ready = null; on = D.indexOf(d); at = list.findIndex(x => x.id === d.item.id); counted = false; was.clear(); d.fade(1); tellAll('now', d.item); tellAll('state'); changed(); },

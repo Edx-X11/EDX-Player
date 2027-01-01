@@ -58,7 +58,7 @@ const Free = (() => {
   // The last one doesn't let web pages ask it, so it needs the program. ccMixter was tried: it only hands its songs to its own pages
   const PLACES = [['The Internet Archive', archive], ['The Free Music Archive', fma], ['Audius', fromAudius], ['Jamendo', jamendo, () => !!Settings.v.jamendoId], ['Wikimedia Commons', commons], ['Incompetech', macleod, () => Host.on]];
   async function find(q, kind, page = 1) {
-    const w = words(q), P = PLACES.filter(p => !p[2] || p[2]()), r = await Promise.allSettled(P.map(p => p[1](w, kind, page))), good = r.filter(x => x.status === 'fulfilled').map(x => x.value); if (!good.length) throw r[0].reason; const seen = new Set(), rank = i => { const t = i.title.toLowerCase(), a = i.artist.toLowerCase(); return w.reduce((s, x) => s + (starts(t, x) ? 2 : 0) + (starts(a, x) ? 2 : 0), 0) + (w.length && t === w.join(' ') ? 3 : 0); };
+    const w = words(q), P = PLACES.filter(p => !p[2] || p[2]()), r = await Promise.allSettled(P.map(p => p[1](w, kind, page))), good = r.filter(x => x.status === 'fulfilled').map(x => x.value); if (!good.length) throw new Error(OFFLINE); const seen = new Set(), rank = i => { const t = i.title.toLowerCase(), a = i.artist.toLowerCase(); return w.reduce((s, x) => s + (starts(t, x) ? 2 : 0) + (starts(a, x) ? 2 : 0), 0) + (w.length && t === w.join(' ') ? 3 : 0); };
     return { list: good.flatMap(g => g.list.map((i, n) => [rank(i), n, i])).filter(([, , i]) => { const k = (i.artist + '|' + i.title).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(x => x[2]), more: good.some(g => g.more), away: r.map((x, i) => x.status === 'rejected' ? P[i][0] : '').filter(Boolean) };
   }
 

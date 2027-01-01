@@ -67,3 +67,6 @@ body.torn{display:flex;background:var(--panel)}body.torn>.panel{position:static;
 
 .stage.around .deckbox{inset:0;margin:auto;width:max(200px,min(66cqw,calc(64cqh*16/9)));height:max(200px,min(64cqh,calc(66cqw*9/16)));border-radius:10px;background:#000;box-shadow:0 0 0 1px #fff3,0 12px 50px #000c,0 0 calc(18px + 60px*var(--beat,0)) var(--tint)}
 .stage.around .hush{top:10px;bottom:auto}
+
+.sheet,.sheet section,.sheet fieldset{grid-template-columns:minmax(0,1fr)}.sheet>*,.sheet section>*{min-width:0}.sheet select{max-width:100%;min-width:0}
+@media(pointer:coarse){.ib.sm,.panel>header .ib,.toolbar .ib{min-width:38px;min-height:38px}.phone .panel>header{min-height:42px}.sheet .link,.note .link{padding:8px 4px}}

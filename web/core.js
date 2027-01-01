@@ -3,7 +3,7 @@
 /** The program this window belongs to. On the web version it isn't there, and what needs it says so. */
 const Host = {
   on: false, info: {}, roots: [], links: [],
-  async call(name, body = {}) { if (!this.on && name !== 'start') throw new Error('That needs EDX Player for computers. This is the web version.'); const r = await fetch('api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), v = await r.json(); if (!r.ok) throw new Error(v?.error || 'The program didn\'t answer.'); return v; },
+  async call(name, body = {}) { if (!this.on && name !== 'start') throw new Error('That needs EDX Player for computers. This is the web version.'); const r = await fetch('api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: (body = JSON.stringify(body)), keepalive: name === 'save' && body.length < 2e4 }), v = await r.json(); if (!r.ok) throw new Error(v?.error || 'The program didn\'t answer.'); return v; },
   async start() {
     try { const v = await this.call('start'); this.info = v.info; this.roots = v.roots || []; this.links = v.links || []; this.on = true; } catch { this.on = false; return; }
     const go = n => { const s = new WebSocket(`ws://${location.host}/ws`); s.onmessage = e => { const m = JSON.parse(e.data); tellAll('host.' + m.op, m.data); }; s.onopen = () => { n = 0; tellAll('host.up'); }; s.onclose = () => { tellAll('host.down'); setTimeout(() => go(n + 1), Math.min(10000, 800 * 2 ** n)); }; }; go(0);
@@ -37,7 +37,7 @@ const Settings = {
     spotify: null, spotifyId: '', youtubeKey: '', jamendoId: '', nick: '', resume: true, places: true, updates: true, boxed: false, effects: false, layout: null, layoutName: 'Listen', seen: false,
   },
   async load() { const v = await Store.load('settings', {}); for (const k in this.v) if (v[k] !== undefined) this.v[k] = v[k]; },
-  save: soon(() => Store.save('settings', Settings.v), 400),
+  save: saving(() => Store.save('settings', Settings.v), 400),
   set(k, v) { this.v[k] = v; this.save(); tellAll('settings', k); },
 };
 

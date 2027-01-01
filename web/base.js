@@ -45,6 +45,8 @@ function dialog(title, cls, ...kids) {
 const ask = (title, text, yes, risk) => new Promise(r => { let v = false; const d = dialog(title, 'small', h('p', {}, text), h('div', { class: 'acts' }, h('button', { type: 'button', onclick: () => d.close() }, 'Cancel'), h('button', { type: 'button', class: risk ? 'risk' : 'main', onclick: () => { v = true; d.close(); } }, yes))); d.addEventListener('close', () => r(v)); });
 /** One question with one answer, or null. */
 const prompt1 = (title, label, value, yes, opt = {}) => new Promise(r => { let v = null; const i = h('input', { value: value || '', maxlength: String(opt.max || 200), placeholder: opt.hint || '', autocomplete: 'off', required: !opt.empty, type: opt.type || 'text' }), d = dialog(title, 'small', h('form', { onsubmit: e => { e.preventDefault(); v = i.value.trim(); d.close(); } }, h('label', {}, label, i), h('div', { class: 'acts' }, h('button', { type: 'button', onclick: () => d.close() }, 'Cancel'), h('button', { class: 'main' }, yes || 'Save')))); i.select(); d.addEventListener('close', () => r(v)); });
+/** Names in a row, as people write them. */
+const and = l => new Intl.ListFormat('en').format(l), OFFLINE = 'Nothing could be reached. Check that you\'re online, then try again.';
 /** A menu beside a button or the pointer: [[label, run, risk]], null for a line. */
 function menu(at, items) {
   const doc = at.ownerDocument || document, win = doc.defaultView; doc.querySelector('.menu')?.remove(); const was = doc.activeElement;
@@ -65,6 +67,8 @@ const bytes = n => n < 1000 ? Math.round(n) + ' B' : n < 1e6 ? Math.round(n / 1e
 const copyText = async t => { try { await navigator.clipboard.writeText(t); } catch { const a = h('textarea', { value: t }); (document.querySelector('dialog[open]') || document.body).append(a); a.select(); document.execCommand('copy'); a.remove(); } toast('Copied'); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 /** Runs soon, once, however often it's asked. */
-const soon = (f, ms = 0) => { let t = 0; return () => { if (!t) t = ms ? setTimeout(() => { t = 0; f(); }, ms) : requestAnimationFrame(() => { t = 0; f(); }); }; };
+const soon = (f, ms = 0) => { let t = 0; const g = () => { if (!t) t = ms ? setTimeout(() => { t = 0; f(); }, ms) : requestAnimationFrame(() => { t = 0; f(); }); }; g.flush = () => { if (t && ms) { clearTimeout(t); t = 0; f(); } }; return g; };
+/** Like soon, for saving things: what's still waiting is saved at once when the window closes or goes out of sight. */
+const saving = (f, ms) => { const g = soon(f, ms); saving.all.push(g); return g; }; saving.all = []; for (const [w, e] of [[window, 'pagehide'], [document, 'visibilitychange']]) w.addEventListener(e, () => { if (e === 'pagehide' || document.hidden) for (const g of saving.all) g.flush(); });
 /** The app's own messages between its parts. */
 const Wire = new EventTarget(), tellAll = (type, detail) => Wire.dispatchEvent(Object.assign(new Event(type), { detail })), hear = (type, f) => Wire.addEventListener(type, e => f(e.detail));
