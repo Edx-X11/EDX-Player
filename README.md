@@ -15,6 +15,7 @@ Themed with <a href="https://github.com/Edx-X11/E_DX-Rose">E_DX Rose</a>, script
 | **Radio** | Search thousands of stations, or paste an address. Song names appear where the station sends them |
 | **YouTube and SoundCloud** | Paste a link. They play in their own players, driven by EDX Player's controls |
 | **Spotify** | With Premium and a free client ID of your own. [How](wiki/Spotify.md) |
+| **The whole internet** | One search for Audius, Mixcloud, live concerts, radio, free music and a taster of nearly everything ever released. Add YouTube and Spotify and it looks there too. [How](wiki/Searching.md) |
 | **Free music** | Search for songs whose makers let everyone have them, hear them, and download them. [How](wiki/Free-Music.md) |
 | **Torrents** | Paste a magnet link and it plays while it arrives. Every square in the Swarm panel is a piece |
 | **Other sites** | Through [yt-dlp](https://github.com/yt-dlp/yt-dlp), if you install it and turn it on |
@@ -38,6 +39,8 @@ Themed with <a href="https://github.com/Edx-X11/E_DX-Rose">E_DX Rose</a>, script
 
 | | |
 |---|---|
+| <img src="docs/search.png" alt="Searching everywhere at once"> | <img src="docs/torrent.png" alt="A torrent arriving"> |
+| **Search** | **Swarm** |
 | <img src="docs/free-music.png" alt="Searching for free music, with downloads under it"> | <img src="docs/box.png" alt="The three songs that come with it"> |
 | **Free music** (the songs here are made up) | **The three in the box** |
 | <img src="docs/mix.png" alt="The mixer, blending two songs"> | <img src="docs/classic.png" alt="The Rose 97 Winamp skin"> |
@@ -72,7 +75,9 @@ vis.frame { |t|
 | System | How |
 |---|---|
 | Windows 10 and 11, macOS 13+, Linux, FreeBSD | The program |
-| Android, iPhone and everything else | The web version: files, YouTube, SoundCloud and some radio. No library folders, torrents, Spotify or converting |
+| Android 8+ | An app. Plays with the screen off, with controls on the lock screen. [More](wiki/Phones.md) |
+| iPhone and iPad, iOS 17+ | An app to sign yourself. [More](wiki/Phones.md) |
+| Everything else | The web version: files, searching, YouTube, SoundCloud and some radio. No library folders, torrents, Spotify or converting |
 
 [What has been tried where](wiki/Getting-Started.md#what-has-been-tried)
 

@@ -9,7 +9,7 @@
 - **Mac:** unzip it and open **EDX Player**. If macOS stops it, go to **System Settings, Privacy & Security** and press **Open Anyway**. It isn't signed with a paid Apple certificate.
 - **Windows:** unzip it and open **EDX Player.exe**. If you see "Windows protected your PC", press **More info**, then **Run anyway**.
 - **Linux and FreeBSD:** unpack it and run `./install.sh`, or just run `./edx-player`.
-- **Phones:** open the web version and choose **Add to Home Screen** in the browser's menu.
+- **Phones:** see [Phones](Phones).
 
 It opens a window in Chrome, Edge, Brave or Chromium if you have one, and a tab in your usual browser if not.
 
@@ -30,9 +30,11 @@ Drag a panel by its name and it snaps to the others. Hold **Shift** to bring eve
 |---|---|
 | Linux, Chromium | Everything in the automated tests |
 | The web version, Chromium | Playing files, the visualiser, coming back later |
+| Android 14 and 16 | On emulators: playing with the screen off, lock screen buttons, the phone's own music, shared links, downloading |
+| Searching | The real Audius, Mixcloud, Apple, Internet Archive, Wikimedia Commons and Radio Browser, in the web version |
 | Windows, Mac, FreeBSD | Built, not yet run |
 | Firefox and Safari | Not yet |
-| YouTube, SoundCloud, Spotify, Discord, VRChat, Radio Browser, LRCLIB | With stand-ins only, not the real services |
+| YouTube, SoundCloud, Spotify, Discord, VRChat, LRCLIB | With stand-ins only, not the real services |
 | Free music | The real Internet Archive and Wikimedia Commons, in the web version: searching and playing. Downloading into the library with stand-ins |
 | Torrents | Between two programs on one computer, not with a public swarm |
 | Winamp skins | With Rose 97 only |

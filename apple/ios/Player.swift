@@ -56,17 +56,19 @@ final class Model: ObservableObject {
         page.web.isOpaque = false
         page.web.scrollView.bounces = false
         page.web.scrollView.contentInsetAdjustmentBehavior = .never
+        Deck.shared.tell = { [weak self] js in self?.page.web.evaluateJavaScript("typeof Phone === 'object' && " + js) }
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default) // goes on with the screen off, and with the switch on silent
     }
     func begin() {
         if begun { // the system may have closed our port while we slept
             page.web.evaluateJavaScript("typeof Phone === 'object' && Phone.away(false)")
+            Deck.shared.say()
             DispatchQueue.global().async { let u = Core.wake(); DispatchQueue.main.async { if let u, !u.hasPrefix(self.page.home) { self.page.open(u) } } }
             return
         }
         begun = true
         DispatchQueue.global().async {
-            do { let u = try Core.start(); DispatchQueue.main.async { self.page.open(u)
+            do { let u = try Core.start(); DispatchQueue.main.async { Deck.shared.home = u; self.page.open(u)
                 #if targetEnvironment(simulator)
                 self.tryOut()
                 #endif
@@ -80,15 +82,18 @@ final class Model: ObservableObject {
         let steps: [(Double, String, String)] = [
             (14, "start", "JSON.stringify([Main.ready,Library.items.length,Host.info.platform])"),
             (15, "play", "Player.replace(Library.items),1"),
-            (22, "playing", "JSON.stringify([Player.deck.time,Player.paused,Player.deck.el.localName,Player.now.title])"),
-            (45, "away", "JSON.stringify([Player.deck.time,Player.paused,document.hidden])"),
+            (20, "playing", "JSON.stringify([Player.deck.time,Player.paused,!!Player.deck.ext,Player.now.title])"),
+            (21, "near the end", "Player.seek(Player.deck.duration-14),1"),
         ]
         var out: [String: String] = [:]
+        func keep() { try? JSONSerialization.data(withJSONObject: out).write(to: Core.documents.appendingPathComponent("try.json")) }
+        for t in stride(from: 24.0, through: 64, by: 5) { DispatchQueue.main.asyncAfter(deadline: .now() + t) { out["at \(Int(t))"] = "\(UIApplication.shared.applicationState == .active ? "in front" : "behind") \(Deck.shared.title) \(Int(Deck.shared.time)) \(Deck.shared.playing)"; keep() } }
+        for t in [74.0] { DispatchQueue.main.asyncAfter(deadline: .now() + t) { self.page.web.evaluateJavaScript("JSON.stringify([Player.deck.time,Player.paused,document.hidden,Player.now.title])") { v, e in out["back"] = "\(v ?? "nothing")"; keep() } } }
         for (t, name, js) in steps {
             DispatchQueue.main.asyncAfter(deadline: .now() + t) {
                 self.page.web.evaluateJavaScript(js) { v, e in
                     out[name] = "\(v ?? e?.localizedDescription ?? "nothing")"
-                    try? JSONSerialization.data(withJSONObject: out).write(to: Core.documents.appendingPathComponent("try.json"))
+                    keep()
                 }
             }
         }
@@ -97,11 +102,11 @@ final class Model: ObservableObject {
     func away() { page.web.evaluateJavaScript("typeof Phone === 'object' && Phone.away(true)") }
     func said(_ m: [String: Any]) {
         switch m["op"] as? String {
-        case "playing": if m["playing"] as? Bool == true { try? AVAudioSession.sharedInstance().setActive(true) }
+        case "playing": break // the deck below knows already
         case "theme":
             dark = m["dark"] as? Bool ?? true
             if let h = m["bg"] as? String, let n = Int(h.dropFirst(), radix: 16) { back = Color(red: Double(n >> 16 & 255) / 255, green: Double(n >> 8 & 255) / 255, blue: Double(n & 255) / 255) }
-        default: break
+        default: Deck.shared.hear(m)
         }
     }
     /// A song from Files or another app, or a magnet link.

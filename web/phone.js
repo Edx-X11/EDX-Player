@@ -2,7 +2,7 @@
    music. In a browser or on a computer none of this does anything. (MIT) */
 'use strict';
 const Phone = (() => {
-  const android = globalThis.EDXShell, apple = globalThis.webkit?.messageHandlers?.shell, on = !!(android || apple); if (!on) return { on: false, ios: false };
+  const android = globalThis.EDXShell, apple = globalThis.webkit?.messageHandlers?.shell, on = !!(android || apple); if (!on) return { on: false, ios: false, can: () => false };
   const send = m => android ? android.post(JSON.stringify(m)) : apple.postMessage(m); let gone = false, asked = false;
   // the app keeps the page running when it's out of sight, so the page has to be told not to draw
   Object.defineProperty(document, 'hidden', { get: () => gone }); Object.defineProperty(document, 'visibilityState', { get: () => gone ? 'hidden' : 'visible' });
@@ -12,8 +12,17 @@ const Phone = (() => {
   const bar = soon(() => { const c = getComputedStyle(document.documentElement).getPropertyValue('--deep').trim(); if (/^#[0-9a-f]{6}$/i.test(c)) send({ op: 'theme', bg: c, dark: parseInt(c.slice(1, 3), 16) < 128 }); }, 200); hear('look', bar); hear('ready', bar);
   globalThis.goBack = () => { const m = document.querySelector('.menu'), d = [...document.querySelectorAll('dialog[open]')].at(-1); if (m) { m.remove(); return true; } if (d) { d.close(); return true; } if (!Dock.shown('library')) { Dock.show('library'); return true; } return false; };
   let waiting = null;
+  // ---- the iPhone's own player. The page sleeps when it's out of sight, so the app has the queue too, and moves on by itself
+  const KINDS = ['file', 'song', 'web', 'radio', 'torrent'], can = i => !i.video && KINDS.includes(i.kind) && !ODD.test(i.name || i.src), where = i => i.kind === 'file' ? i.src : new URL(i.kind === 'song' || i.kind === 'torrent' ? i.src : Host.via(i.src), location.href).href, song = async i => ({ id: i.id, url: where(i), title: Player.title(i) || '', artist: Player.artist(i) || '', album: i.album || '', dur: i.dur || 0, live: !!i.live, art: await Art.url(i).then(u => /^(https?:|songs\/)/.test(u) ? new URL(/^https:/.test(u) ? Host.via(u) : u, location.href).href : '').catch(() => '') });
+  let x = null; const queue = soon(async () => { if (x && Player.now) send({ op: 'queue', id: Player.now.id, now: await song(Player.now), list: await Promise.all(Player.ahead().filter(can).map(song)), back: await Promise.all(Player.list.slice(0, Math.max(0, Player.at)).slice(-20).filter(can).map(song)), one: Settings.v.repeat === 'one' }); }, 300);
+  if (!android) { for (const e of ['queue', 'now', 'named']) hear(e, queue); hear('settings', k => { if (['shuffle', 'repeat'].includes(k)) queue(); }); }
+  function deck(d, i, at) { const me = x = Sources.shell(d); d.measured = true; if (i.dur && !i.live) me.duration = i.dur; send({ op: 'load', id: i.id, url: where(i), at: at || 0, live: !!i.live }); return Object.assign(me, { play() { send({ op: 'play' }); }, pause() { send({ op: 'pause' }); }, seek(s) { me.move(s); send({ op: 'seek', at: s }); }, volume(v) { send({ op: 'volume', v }); }, speed(r) { me.move(me.time); me.rate = r; send({ op: 'rate', r }); }, end() { if (x === me) { x = null; send({ op: 'end' }); } } }); }
+  /** What the app says its player is doing. */
+  function heard(m) {
+    if (!x || !Player.now) return; if (m.id !== Player.now.id) { if (m.moved) Player.adopt(m.id); else return; } if (m.dur > 0 && !m.live && x.duration !== m.dur) { x.duration = Player.now.dur = m.dur; x.say('durationchange'); } x.move(m.pos); if (m.error) { x.paused = true; x.error = m.error; return x.say('error'); } const p = !m.playing; if (p !== x.paused) { x.t0 = m.pos; x.paused = p; x.say(p ? 'pause' : 'play'); } if (m.ended) { x.paused = true; x.say('ended'); }
+  }
   return {
-    on, ios: !android, send,
+    on, ios: !android, send, can, deck, heard,
     /** YouTube's rules only let it play while it's in sight. Everything else goes on. */
     away(v) { gone = v; if (v && Player.now?.kind === 'youtube' && !Player.paused) Player.toggle(); if (!v) tellAll('state'); },
     press(what, at) { const p = Player.paused; ({ play: () => p && Player.toggle(), pause: () => !p && Player.toggle(), next: () => Player.next(), prev: () => Player.prev(), seek: () => Player.seek(at) })[what]?.(); },

@@ -34,7 +34,7 @@ const Player = (() => {
   const dropReady = () => { if (ready && !blend && ready.item !== list[nextOf()]) { ready = null; other().clear(); } };
 
   // ---- from one to the next
-  async function prepare(n) { const i = list[n], d = other(); if (!i || ready?.item === i || !mixes(i) || !mixes(now()) || ['youtube', 'soundcloud', 'mixcloud'].includes(i.kind)) return; ready = { item: i, n }; try { d.speed(1); d.fade(0, .001); await Sources.mount(d, i, 0); if (ready?.item === i) ready.ok = true; } catch { if (ready?.item === i) { ready = null; d.clear(); } } }
+  async function prepare(n) { if (Sound.plain()) return; const i = list[n], d = other(); if (!i || ready?.item === i || !mixes(i) || !mixes(now()) || ['youtube', 'soundcloud', 'mixcloud'].includes(i.kind)) return; ready = { item: i, n }; try { d.speed(1); d.fade(0, .001); await Sources.mount(d, i, 0); if (ready?.item === i) ready.ok = true; } catch { if (ready?.item === i) { ready = null; d.clear(); } } }
   const fold = (a, b) => { let r = a / b; while (r > 1.42) r /= 2; while (r < .71) r *= 2; return r; };
   async function start(secs) {
     const a = deck(), b = other(), n = ready?.n; if (!ready?.ok || blend) return false; const A = a.item, B = b.item, sa = await Sources.study(A), sb = await Sources.study(B); if (blend || !ready?.ok || deck() !== a) return false; blend = { a, b, t0: 0, secs, n }; let lead = 0, go = 0; const ra = sa?.bpm && sb?.bpm ? fold(sa.bpm * a.rate, sb.bpm) : 0;
@@ -60,7 +60,12 @@ const Player = (() => {
   hear('settings', k => { if (['shuffle', 'repeat'].includes(k)) { bag = []; shuffled = false; dropReady(); } });
   const sweep = () => { for (const i of list) if (i.failed && i.kind === 'youtube') i.failed = false; };
   let resumeAt = 0;
+  /** The iPhone moved on by itself while this page slept. */
+  function adopt(id) { const n = list.findIndex(x => x.id === id), d = deck(); if (n < 0 || n === at) return; past.push(list[at]?.id); at = n; counted = false; loop = null; d.item = list[n]; d.live = !!list[n].live; tellAll('now', list[n]); changed(); }
+  /** What comes after this, in the order it'll be played. */
+  const ahead = (most = 200) => { if (S().repeat === 'one') return []; if (S().shuffle) { nextOf(); return bag.slice(0, most).map(id => list.find(x => x.id === id)).filter(Boolean); } const l = list.slice(at + 1).filter(i => !i.failed); return (S().repeat === 'all' ? [...l, ...list.slice(0, at + 1)] : l).slice(0, most); };
   return {
+    adopt, ahead,
     async restore() { const q = await Store.load('queue', null); if (!q?.list?.length) return; list = q.list; at = clamp(q.at ?? 0, 0, list.length - 1); resumeAt = S().resume ? q.t || 0 : 0; tellAll('queue'); tellAll('now', null); },
     play, next, prev, toggle, stop, seek, add, replace, remove, move, clear, prepare, get list() { return list; }, get at() { return at; }, get now() { return now(); }, get waiting() { return now() || list[at]; }, get deck() { return deck(); }, get other() { return other(); }, get blend() { return blend; }, get ready() { return ready; }, get resumeAt() { return now() ? 0 : resumeAt; }, get paused() { return deck().paused; },
     /** The mixer moved the crossfader all the way across by hand: that deck leads now. */
