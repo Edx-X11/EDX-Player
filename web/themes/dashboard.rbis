@@ -1,0 +1,8 @@
+// @name         Night bus
+// @description  Rain on the top deck. Brighter while something's playing, dimmer when it stops.
+
+theme.picture(:city, sky: "#0b1024", low: theme.playing ? "#4a2a63" : "#1d1a33", land: "#070912", light: "#ffb35c", seed: 23)
+theme.effect(:rain, 0.5)
+theme.colors(bg: "#0b1024", panel: "#141a33", ink: "#e3e9fb", accent: "#ffb35c", fill: "#d98a35")
+theme.glass(clear: 0.28, blur: 14)
+theme.corners(8)

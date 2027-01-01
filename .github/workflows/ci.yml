@@ -1,0 +1,33 @@
+name: Tests
+on:
+  push: { branches-ignore: [main] }
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: 'tests-${{ github.workflow }}-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: stable }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: test -z "$(gofmt -l .)" && go vet ./... && go test -race ./...
+      - run: for f in web/*.js; do node --check $f || exit 1; done && node tests/docs.mjs
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg && pip install --break-system-packages playwright numpy && python3 -m playwright install --with-deps chromium
+      - run: python3 tests/ui.py shots && tools/site.sh && python3 tests/webversion.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: pictures, path: shots, retention-days: 7 }
+  others:
+    strategy: { fail-fast: false, matrix: { os: [windows-latest, macos-latest] } }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: stable }
+      - run: go test ./... && go build ./cmd/edx-player
+        shell: bash

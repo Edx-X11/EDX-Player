@@ -1,0 +1,11 @@
+// @name         Something I forgot
+// @description  A button that queues 20 songs you haven't played for three months, slowest first.
+
+player.button("Queue 20 I've forgotten") {
+    let old = player.library.filter(t => !t.video and t.days_since_played > 90)
+    if old.is_empty() {
+        player.toast("You haven't forgotten any yet.")
+    } else {
+        player.replace(old.shuffle().take(20).sort_by(t => t.bpm))
+    }
+}

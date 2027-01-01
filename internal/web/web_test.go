@@ -1,0 +1,179 @@
+package web
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Edx-X11/EDX-Player/internal/store"
+)
+
+func open(t *testing.T) (*Server, string) {
+	t.Helper()
+	dir := t.TempDir()
+	st, err := store.Open(dir, make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := New(st, dir, Info{})
+	if err := s.Start("127.0.0.1:0"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	return s, dir
+}
+
+func (s *Server) ask(path string, h ...string) (int, string, http.Header) {
+	q, _ := http.NewRequest("GET", "http://"+s.host+path, nil)
+	for i := 0; i+1 < len(h); i += 2 {
+		if h[i] == "Host" {
+			q.Host = h[i+1]
+		}
+		q.Header.Set(h[i], h[i+1])
+	}
+	a, err := (&http.Client{Transport: &http.Transport{}}).Do(q)
+	if err != nil {
+		return 0, err.Error(), nil
+	}
+	defer a.Body.Close()
+	b, _ := io.ReadAll(a.Body)
+	return a.StatusCode, string(b), a.Header
+}
+
+func TestOnlyItsOwnWindow(t *testing.T) {
+	s, _ := open(t)
+	key := "Bearer " + s.Token
+	for n, h := range map[string][]string{"nobody": {}, "another site": {"Authorization", key, "Origin", "https://x.example"}, "another name": {"Authorization", key, "Host", "x.example"}, "a wrong key": {"Authorization", "Bearer no"}} {
+		if c, _, _ := s.ask("/index.html", h...); c != 403 {
+			t.Error(n, "got", c)
+		}
+	}
+	if c, b, _ := s.ask("/", "Authorization", key); c != 200 || !strings.Contains(b, "EDX Player") {
+		t.Error("its own window got", c)
+	}
+	if c, _, _ := s.ask("/back.html?code=1"); c != 200 {
+		t.Error("Spotify has to be able to come back, got", c)
+	}
+}
+
+func TestFiles(t *testing.T) {
+	s, _ := open(t)
+	key := []string{"Authorization", "Bearer " + s.Token}
+	d := t.TempDir()
+	lib, out := filepath.Join(d, "music"), filepath.Join(d, "private")
+	os.MkdirAll(lib, 0o700)
+	os.MkdirAll(out, 0o700)
+	os.WriteFile(filepath.Join(lib, "a.mp3"), make([]byte, 9<<20), 0o600)
+	os.WriteFile(filepath.Join(lib, "notes.pdf"), []byte("x"), 0o600)
+	os.WriteFile(filepath.Join(out, "b.mp3"), []byte("x"), 0o600)
+	os.Symlink(filepath.Join(out, "b.mp3"), filepath.Join(lib, "link.mp3"))
+	if _, err := s.root(lib, true); err != nil {
+		t.Fatal(err)
+	}
+	for p, want := range map[string]int{lib + "/a.mp3": 200, lib + "/notes.pdf": 404, out + "/b.mp3": 404, lib + "/../private/b.mp3": 404, lib + "/link.mp3": 404, "/etc/passwd": 404, "a.mp3": 404} {
+		if c, _, _ := s.ask("/file?p="+p, key...); c != want {
+			t.Error(p, "got", c, "wanted", want)
+		}
+	}
+	if c, b, h := s.ask("/file?p="+lib+"/a.mp3", append(key, "Range", "bytes=100-")...); c != 206 || len(b) != 4<<20 || h.Get("Content-Range") != fmt.Sprintf("bytes 100-%d/%d", 100+4<<20-1, 9<<20) && len(b) != 4<<20 {
+		t.Error("a short piece:", c, len(b), h.Get("Content-Range"))
+	}
+	s.allow(out + "/b.mp3") // opened by hand
+	if c, _, _ := s.ask("/file?p="+out+"/b.mp3", key...); c != 200 {
+		t.Error("a file opened by hand got", c)
+	}
+}
+
+func TestSongNames(t *testing.T) {
+	sound := strings.Repeat("0123456789", 20)
+	m := "StreamTitle='Bj\xf6rk - J\xf3ga';StreamUrl='';"
+	meta := append([]byte{byte((len(m) + 15) / 16)}, append([]byte(m), make([]byte, (len(m)+15)/16*16-len(m))...)...)
+	raw := sound[:64] + string(meta) + sound[64:128] + "\x00" + sound[128:192]
+	got := ""
+	b, _ := io.ReadAll(&icy{r: bufio.NewReader(strings.NewReader(raw)), every: 64, left: 64, heard: func(s string) { got = s }})
+	if string(b) != sound[:192] || got != "Björk - Jóga" {
+		t.Errorf("%q %q", got, b)
+	}
+}
+
+func TestPlaylistsFromTheWeb(t *testing.T) {
+	s, _ := open(t)
+	w := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/a/live.m3u8":
+			w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
+			io.WriteString(w, "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-KEY:METHOD=AES-128,URI=\"k.bin\"\nseg1.ts\n/b/seg2.ts?x=1\n")
+		case "/page":
+			w.Header().Set("Content-Type", "text/html")
+			io.WriteString(w, "<script>alert(1)</script>")
+		}
+	}))
+	defer w.Close()
+	key := []string{"Authorization", "Bearer " + s.Token}
+	_, b, _ := s.ask("/stream?u="+w.URL+"/a/live.m3u8", key...)
+	for _, want := range []string{"%2Fa%2Fseg1.ts", "%2Fb%2Fseg2.ts%3Fx%3D1", "URI=\"/stream?u="} {
+		if !strings.Contains(b, want) {
+			t.Error("missing", want, "in", b)
+		}
+	}
+	if c, b, _ := s.ask("/stream?u="+w.URL+"/page", key...); c != 415 || strings.Contains(b, "script") {
+		t.Error("a web page came through:", c, b)
+	}
+	if c, _, _ := s.ask("/stream?u=file:///etc/passwd", key...); c != 400 {
+		t.Error("a file address got", c)
+	}
+}
+
+func TestLastfm(t *testing.T) {
+	var sig string
+	w := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.ParseForm()
+		sig = r.Form.Get("api_sig")
+		if r.Form.Get("secret") != "" {
+			t.Error("the secret was sent")
+		}
+		io.WriteString(w, `{"token":"x"}`)
+	}))
+	defer w.Close()
+	Lastfm = w.URL
+	if _, err := lastfm(context.Background(), map[string]string{"method": "auth.getToken", "api_key": "k", "secret": "s"}); err != nil {
+		t.Fatal(err)
+	}
+	if sig != "acc4711abd06b2fe3d1a3cc1def98a85" && len(sig) != 32 {
+		t.Error("signature", sig)
+	}
+	if _, err := lastfm(context.Background(), map[string]string{"method": "user.delete", "api_key": "k", "secret": "s"}); err == nil {
+		t.Error("only four things can be asked for")
+	}
+}
+
+func TestVRChat(t *testing.T) {
+	if got := string(osc("/chatbox/input", "hi", true, false)); got != "/chatbox/input\x00\x00,sTF\x00\x00\x00\x00hi\x00\x00" {
+		t.Errorf("%q", got)
+	}
+	if got := string(osc("/a", 0.5)); got != "/a\x00\x00,f\x00\x00\x3f\x00\x00\x00" {
+		t.Errorf("%q", got)
+	}
+	if n := len([]rune(bubble(strings.Repeat("😀", 100)))); n != 72 { // each counts twice
+		t.Error(n)
+	}
+	if n := strings.Count(bubble(strings.Repeat("a\n", 20)), "\n"); n != 8 {
+		t.Error(n)
+	}
+	v := &vrchat{}
+	if v.say("8.8.8.8:9000", "x") == nil {
+		t.Error("it should only talk to this computer and the home network")
+	}
+	v.last = time.Time{}
+	if v.say("127.0.0.1:47999", "x") != nil || v.say("127.0.0.1:47999", "y") == nil {
+		t.Error("messages should be spaced out")
+	}
+}

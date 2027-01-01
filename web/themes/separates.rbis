@@ -1,0 +1,13 @@
+// @name         Separates
+// @description  Champagne aluminium and a blue-green display, like the good hi-fi in the shop window.
+
+theme.colors(bg: "#3a3733", deep: "#0c1413", panel: "#c9c1b2", raised: "#b5ac9b", line: "#8f8676", ink: "#25211b", bright: "#14110d", fog: "#4f483c", accent: "#1f5f5b", fill: "#2b7a73", onfill: "#ffffff", good: "#1f5f3a", bad: "#8a3d12")
+theme.face(:brushed)
+theme.wave(lows: "#2c7f78", mids: "#7df0dc")
+theme.tint(false)
+theme.corners(3)
+theme.rule(".glass, .dj", "--fog: #6faea6; --bright: #c9fff4; --ink: #a9efe2; --tint: #7df0dc; --line: #24504b; color: #a9efe2")
+theme.rule(".clock", "color: #7df0dc; background: #0c1413; padding: 3px 8px")
+theme.rule("#top, .list, .finds, .lib > nav, input, select, textarea", "--deep: #ddd6c8")
+theme.rule("#top", "background: #b5ac9b")
+theme.rule(".find > input, input:not([type=range]), select, textarea", "background: #ddd6c8")

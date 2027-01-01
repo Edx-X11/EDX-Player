@@ -1,0 +1,8 @@
+// @name         Liner notes
+// @description  Cream paper, black type, and one colour taken from the cover.
+
+theme.base(:dawn)
+theme.colors(bg: "#efe9dc", deep: "#e4dccb", panel: "#f7f2e7", raised: "#e8dfcd", line: "#c9bda5", ink: "#26221b", fog: "#665d4d", bright: "#100e0a")
+theme.font(:serif, size: 16)
+theme.face(:flat)
+theme.corners(2)

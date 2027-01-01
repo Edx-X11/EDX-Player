@@ -1,0 +1,20 @@
+// @name         Petals
+// @description  A flower for every band of the spectrum, in the colour of the cover.
+
+vis.frame { |t|
+    vis.clear(0.16)
+    vis.glow(true)
+    let bands = vis.bands(24)
+    let cx = vis.width / 2
+    let cy = vis.height / 2
+    for i in 0..<24 {
+        let v = bands[i]
+        let angle = i / 24.0 * math.pi * 2 + t * 0.12
+        let far = 90 + v * 210 + vis.beat * 18
+        let x = cx + math.cos(angle) * far
+        let y = cy + math.sin(angle) * far
+        vis.line(cx, cy, x, y, line: 1 + v * 5, alpha: 0.1 + v * 0.4)
+        vis.circle(x, y, 5 + v * 30, alpha: 0.12 + v * 0.5)
+    }
+    vis.circle(cx, cy, 24 + vis.bass * 60, color: "#fff4f6", alpha: 0.16)
+}

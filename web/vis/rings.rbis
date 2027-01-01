@@ -1,0 +1,21 @@
+// @name         Rings
+// @description  Every beat drops a stone in the water.
+
+var rings = []
+var was = 0.0
+
+vis.frame { |t|
+    vis.clear(1)
+    if vis.beat > 0.95 and was < 0.9 { rings.push([t, math.random() * 0.5 + 0.25, math.random() * 0.4 + 0.3, vis.bass]) }
+    was = vis.beat
+    rings = rings.filter(r => t - r[0] < 3.2)
+    for r in rings {
+        let age = (t - r[0]) / 3.2
+        for k in 0..2 {
+            vis.circle(r[1] * vis.width, r[2] * vis.height, math.sqrt(age) * 420 * (1 - k * 0.14), line: 7 * (1 - age) + 0.5, alpha: (1 - age) * (0.8 - k * 0.24))
+        }
+    }
+    let bands = vis.bands(40)
+    let w = vis.width / 40
+    for i in 0..<40 { vis.rect(i * w + 1, vis.height - bands[i] * 130, w - 2, bands[i] * 130, alpha: 0.45) }
+}

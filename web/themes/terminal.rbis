@@ -1,0 +1,11 @@
+// @name         Terminal
+// @description  One typeface, no corners, green on black. The equaliser of a 1998 Linux desktop.
+
+theme.colors(bg: "#0c110d", deep: "#070a08", panel: "#111812", ink: "#c9e4cb", accent: "#7fdc8c", fill: "#3f8f4c")
+theme.face(:flat)
+theme.font(:mono, size: 14)
+theme.corners(0)
+theme.wave(lows: "#2c6b37", mids: "#7fdc8c")
+theme.tint(false)
+theme.rule(".panel > header h2::before", "content: '[ '")
+theme.rule(".panel > header h2::after", "content: ' ]'")

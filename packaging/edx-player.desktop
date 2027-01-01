@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=EDX Player
+GenericName=Music and video player
+Comment=Music, videos, radio, YouTube, Spotify and torrents in one player
+Exec=edx-player %U
+Icon=edx-player
+Categories=AudioVideo;Audio;Video;Player;
+MimeType=audio/mpeg;audio/flac;audio/ogg;audio/mp4;audio/x-wav;audio/opus;video/mp4;video/webm;video/x-matroska;video/x-msvideo;video/quicktime;application/x-bittorrent;x-scheme-handler/magnet;audio/x-mpegurl;audio/x-scpls;

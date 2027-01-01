@@ -1,0 +1,2 @@
+// Spotify sends people back here. The code goes to the window that asked for it, which checks it's the one it expects.
+const q = new URLSearchParams(location.search); history.replaceState(null, '', 'back.html'); new BroadcastChannel('edx-player-back').postMessage({ code: q.get('code'), state: q.get('state'), error: q.get('error') }); document.getElementById('say').textContent = q.get('code') ? 'Done. You can close this window.' : 'Nothing was connected. You can close this window.'; setTimeout(() => close(), 900);

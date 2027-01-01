@@ -1,0 +1,17 @@
+// @name         Ribbon
+// @description  The sound wave as a folded ribbon that drifts across the screen.
+
+vis.frame { |t|
+    vis.clear(0.07)
+    vis.glow(true)
+    let wave = vis.wave(90)
+    let step = vis.width / 89
+    for fold in 0..2 {
+        var points = []
+        for i in 0..<90 {
+            let drift = math.sin(t * 0.5 + i * 0.05 + fold * 2) * 110
+            points.push([i * step, vis.height / 2 + drift + wave[i] * (150 + fold * 60)])
+        }
+        vis.shape(points, closed: false, line: 1.5 + vis.level * 5, color: vis.hsl(330 + fold * 25 + t * 4, 0.65, 0.68), alpha: 0.5)
+    }
+}

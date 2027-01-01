@@ -1,0 +1,9 @@
+// @name         Front room, 1978
+// @description  Walnut sides, warm lamps and a VU-amber glow.
+
+theme.colors(bg: "#241810", deep: "#140c07", panel: "#33241a", raised: "#4a3424", line: "#5f442e", ink: "#f2e2cc", fog: "#bfa585", accent: "#f0b25c", fill: "#c9792f")
+theme.face(:wood)
+theme.wave(lows: "#8f4f22", mids: "#f0b25c")
+theme.tint(false)
+theme.corners(4)
+if theme.night { theme.rule(".glass", "box-shadow: inset 0 0 30px #c9792f44, inset 0 2px 9px #000a") }

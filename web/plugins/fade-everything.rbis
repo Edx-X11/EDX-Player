@@ -1,0 +1,5 @@
+// @name         DJ button
+// @description  Adds "Blend now" to the menu, and puts it on Shift+B.
+
+player.button("Blend into the next song, 12 seconds") { player.blend(12) }
+player.key("shift+b") { player.blend(12) }

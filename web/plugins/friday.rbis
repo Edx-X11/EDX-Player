@@ -1,0 +1,10 @@
+// @name         Friday night
+// @description  After six on a Friday the bass comes up and songs start blending.
+
+player.on(:start) {
+    if player.weekday == "friday" and player.hour >= 18 {
+        player.eq("Dance")
+        player.look("Neon")
+        player.toast("It's Friday. Bass up.")
+    }
+}

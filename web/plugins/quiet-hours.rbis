@@ -1,0 +1,10 @@
+// @name         Quiet hours
+// @description  Between eleven at night and seven in the morning, each new song starts no louder than 35%.
+
+player.on(:track) { |t|
+    let late = player.hour >= 23 or player.hour < 7
+    if late and player.volume > 0.35 {
+        player.eq("Late night")
+        player.set_volume(0.35)
+    }
+}

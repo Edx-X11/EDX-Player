@@ -1,0 +1,8 @@
+// @name         Pocket cassette
+// @description  Blue plastic, an orange button and a grey screen with black numbers.
+
+theme.colors(bg: "#1c2a44", deep: "#16213a", panel: "#2f4a7c", raised: "#3c5a92", line: "#55719f", ink: "#eef3fb", fog: "#b9c8e2", accent: "#ffb27a", fill: "#f07b2e")
+theme.face(:lcd)
+theme.font(:rounded)
+theme.corners(9)
+theme.tint(false)

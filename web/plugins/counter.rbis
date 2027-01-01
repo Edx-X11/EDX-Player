@@ -1,0 +1,8 @@
+// @name         Today's count
+// @description  Counts songs you finish and tells you every tenth one.
+
+player.on(:finished) { |t|
+    let n = store.get("count", 0) + 1
+    store.set("count", n)
+    if n % 10 == 0 { player.toast("That's {n} songs. The last was {t.title}.") }
+}

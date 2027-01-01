@@ -1,0 +1,74 @@
+/* Panels that snap together. Drag one by its name and its edges catch on the others and on the window. Hold Shift and
+   everything attached comes with it. Any panel can also leave, as a window of its own. (MIT) */
+'use strict';
+const Dock = (() => {
+  const P = new Map(), PULL = 11, MINW = 210, MINH = 84; let desk, lay = { open: {}, z: [] }, name = 'Listen', own = false; const phone = () => innerWidth < 760;
+  const DECK = 188;
+  /** Ready-made arrangements, in parts of the window. d is how much of the height the deck takes. */
+  const LAYOUTS = {
+    Listen: d => ({ library: [0, 0, .31, 1 - d], screen: [.31, 0, .42, 1 - d], queue: [.73, 0, .27, 1 - d], deck: [0, 1 - d, 1, d] }),
+    Watch: d => ({ screen: [0, 0, .78, 1 - d], queue: [.78, 0, .22, 1 - d], deck: [0, 1 - d, 1, d] }),
+    Words: d => ({ screen: [0, 0, .5, 1 - d], lyrics: [.5, 0, .5, 1 - d], deck: [0, 1 - d, 1, d] }),
+    Mix: d => ({ library: [0, 0, .28, 1 - d], mixer: [.28, 0, .46, .6 * (1 - d)], sound: [.28, .6 * (1 - d), .46, .4 * (1 - d)], screen: [.74, 0, .26, .42 * (1 - d)], queue: [.74, .42 * (1 - d), .26, .58 * (1 - d)], deck: [0, 1 - d, 1, d] }),
+    Classic: () => ({ skin: [.02, .03, 0, 0], library: [.5, 0, .5, .5], screen: [.5, .5, .5, .5], queue: [0, .6, .5, .4] }),
+  };
+  const size = () => ({ W: desk.clientWidth, H: desk.clientHeight });
+  function make(id, title, ic, build, opt = {}) { P.set(id, { id, title, ic, build, opt, el: null, win: null }); }
+  function el(p) {
+    if (p.el) return p.el; const body = h('div', { class: 'inside' }), head = h('header', {}, h('h2', {}, p.title), h('span', { class: 'tools' }), h('span', { class: 'ends' }, !p.opt.stay && ib('popout', `Move ${p.title} to its own window`, () => p.win ? back(p) : out(p.id), { class: 'sm out' }), ib('close', `Close ${p.title}`, () => p.win ? p.win.close() : hide(p.id), { class: 'sm' })));
+    p.el = h('section', { class: 'panel p-' + p.id, 'aria-label': p.title, data: { id: p.id } }, head, body, p.opt.fixed ? null : ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map(k => h('i', { class: 'grip ' + k, data: { k } }))); desk.append(p.el); p.body = body; p.tools = head.querySelector('.tools'); p.build(body, p); head.addEventListener('pointerdown', e => drag(p, e)); head.addEventListener('dblclick', e => { if (!e.target.closest('button')) shade(p); }); head.tabIndex = 0; head.setAttribute('aria-label', `${p.title}. Arrow keys move it, with Ctrl they resize it`); head.addEventListener('keydown', e => keys(p, e)); p.el.addEventListener('pointerdown', e => { if (e.target.classList.contains('grip')) resize(p, e); else top(p.id); }); return p.el;
+  }
+  const px = id => { const r = lay.open[id], { W, H } = size(), x = Math.round(r.x * W), y = Math.round(r.y * H); return { x, y, w: Math.round((r.x + r.w) * W) - x, h: Math.round((r.y + r.h) * H) - y }; };
+  const put = (id, b) => { const { W, H } = size(), r = lay.open[id]; Object.assign(r, { x: b.x / W, y: b.y / H, w: b.w / W, h: b.h / H }); };
+  function place(id) { const p = P.get(id), b = px(id), s = el(p).style; if (p.win) return; if (p.opt.fixed) { b.w = p.el.offsetWidth; b.h = p.el.offsetHeight; } s.left = b.x + 'px'; s.top = b.y + 'px'; if (!p.opt.fixed) { s.width = b.w + 'px'; s.height = lay.open[id].shade ? '' : b.h + 'px'; } p.el.classList.toggle('shade', !!lay.open[id].shade); p.el.classList.toggle('slim', b.w < 430); p.el.classList.toggle('low', b.h < 150); }
+  function draw() {
+    if (!desk) return; document.body.classList.toggle('phone', phone()); if (!own && LAYOUTS[name] && !phone()) { const z = lay.z; lay = { open: {}, z: [] }; for (const [id, r] of Object.entries(LAYOUTS[name](DECK / size().H))) { lay.open[id] = { x: r[0], y: r[1], w: r[2] || .2, h: r[3] || .2 }; lay.z.push(id); } void z; }
+    for (const p of P.values()) { const on = phone() ? p.id === front || p.id === 'deck' : !!lay.open[p.id]; if (p.win) continue; if (on) { el(p).hidden = false; if (!phone()) place(p.id); else p.el.removeAttribute('style'); p.el.classList.toggle('front', p.id === front); } else if (p.el) p.el.hidden = true; }
+    lay.z.forEach((id, n) => { const p = P.get(id); if (p?.el && !phone()) p.el.style.zIndex = n + 1; }); tellAll('dock');
+  }
+  const keep = soon(() => Settings.set('layout', own ? lay : null), 500), mine = () => { own = true; keep(); };
+  const top = id => { if (lay.z.at(-1) === id) return; lay.z = lay.z.filter(x => x !== id).concat(id); lay.z.forEach((x, n) => { const p = P.get(x); if (p?.el) p.el.style.zIndex = n + 1; }); };
+  let front = 'library';
+  function show(id) { const p = P.get(id); if (!p) return; if (p.win) return p.win.focus(); if (phone()) { front = id; draw(); return; } if (!lay.open[id]) { own = true; const { W, H } = size(), w = Math.min(W - 20, p.opt.w || 420), h_ = Math.min(H - 20, p.opt.h || 320); lay.open[id] = { x: 0, y: 0, w: 0, h: 0 }; put(id, { x: Math.max(0, (W - w) / 2 | 0), y: Math.max(0, (H - h_) / 2.4 | 0), w, h: h_ }); lay.z.push(id); keep(); } top(id); draw(); }
+  function hide(id) { own = true; delete lay.open[id]; lay.z = lay.z.filter(x => x !== id); keep(); draw(); }
+  const shown = id => { const p = P.get(id); return !!p?.win || (phone() ? front === id || id === 'deck' : !!lay.open[id]); }, toggle = id => phone() ? show(id) : shown(id) && !P.get(id).win ? hide(id) : show(id);
+  function shade(p) { const r = lay.open[p.id]; if (!r || p.opt.fixed || phone()) return; r.shade = !r.shade; mine(); place(p.id); }
+
+  // ---- magnets
+  const lines = not => { const { W, H } = size(), xs = [0, W], ys = [0, H]; for (const id of Object.keys(lay.open)) if (!not.has(id) && !P.get(id).win) { const b = box(id); xs.push(b.x, b.x + b.w); ys.push(b.y, b.y + b.h); } return { xs, ys }; }, box = id => { const e = P.get(id).el, b = px(id); return e ? { x: b.x, y: b.y, w: e.offsetWidth, h: e.offsetHeight } : b; }, near = (v, l) => { let d = PULL, r = null; for (const x of l) if (Math.abs(x - v) < d) { d = Math.abs(x - v); r = x; } return r; };
+  const touch = (a, b) => { const gx = Math.max(a.x, b.x) - Math.min(a.x + a.w, b.x + b.w), gy = Math.max(a.y, b.y) - Math.min(a.y + a.h, b.y + b.h); return (Math.abs(gx) <= 1 && gy < -4) || (Math.abs(gy) <= 1 && gx < -4); };
+  const attached = id => { const s = new Set([id]), q = [id]; while (q.length) { const a = box(q.pop()); for (const o of Object.keys(lay.open)) if (!s.has(o) && !P.get(o).win && touch(a, box(o))) { s.add(o); q.push(o); } } return s; };
+  function pull(e, move, done) { const t = e.currentTarget, id = e.pointerId; t.setPointerCapture(id); document.body.classList.add('moving'); const m = x => { if (x.pointerId === id) move(x); }, u = x => { if (x.pointerId !== id) return; t.removeEventListener('pointermove', m); t.removeEventListener('pointerup', u); t.removeEventListener('pointercancel', u); document.body.classList.remove('moving'); done?.(); }; t.addEventListener('pointermove', m); t.addEventListener('pointerup', u); t.addEventListener('pointercancel', u); }
+  function drag(p, e) {
+    if (e.button || e.target.closest('button,input,select') || p.win || phone()) return; top(p.id); const ids = e.shiftKey ? attached(p.id) : new Set([p.id]), at = new Map([...ids].map(i => [i, box(i)])), l = lines(ids), b = at.get(p.id), x0 = e.clientX, y0 = e.clientY; let moved = false;
+    pull(e, m => { let dx = m.clientX - x0, dy = m.clientY - y0; if (!moved && Math.hypot(dx, dy) < 4) return; moved = true; if (!m.altKey) { for (const q of at.values()) { const a = near(q.x + dx, l.xs), c = near(q.x + q.w + dx, l.xs); if (a != null) { dx = a - q.x; break; } if (c != null) { dx = c - q.x - q.w; break; } } for (const q of at.values()) { const a = near(q.y + dy, l.ys), c = near(q.y + q.h + dy, l.ys); if (a != null) { dy = a - q.y; break; } if (c != null) { dy = c - q.y - q.h; break; } } } const { W, H } = size(); dx = clamp(dx, 60 - b.x - b.w, W - 60 - b.x); dy = clamp(dy, -b.y, H - 28 - b.y); for (const [i, q] of at) { const r = lay.open[i], was = px(i); put(i, { ...was, x: q.x + dx, y: q.y + dy }); void r; place(i); } }, () => { if (moved) mine(); });
+  }
+  function resize(p, e) {
+    e.preventDefault(); e.stopPropagation(); const k = e.target.dataset.k, b = px(p.id), l = lines(new Set([p.id])), x0 = e.clientX, y0 = e.clientY, ev = { currentTarget: e.target, pointerId: e.pointerId }; top(p.id); // a shared edge moves both panels
+    const pals = Object.keys(lay.open).filter(i => i !== p.id && !P.get(i).win && !P.get(i).opt.fixed).map(i => [i, px(i)]), right = k.includes('e') && pals.filter(([, q]) => q.x === b.x + b.w && q.y < b.y + b.h && q.y + q.h > b.y), left = k.includes('w') && pals.filter(([, q]) => q.x + q.w === b.x && q.y < b.y + b.h && q.y + q.h > b.y), down = k.includes('s') && pals.filter(([, q]) => q.y === b.y + b.h && q.x < b.x + b.w && q.x + q.w > b.x), up = k.includes('n') && pals.filter(([, q]) => q.y + q.h === b.y && q.x < b.x + b.w && q.x + q.w > b.x);
+    pull(ev, m => { let { x, y, w, h: hh } = b; const snap = (v, s) => m.altKey ? v : near(v, s) ?? v; if (k.includes('e')) w = Math.max(MINW, snap(b.x + b.w + m.clientX - x0, l.xs) - x); if (k.includes('s')) hh = Math.max(MINH, snap(b.y + b.h + m.clientY - y0, l.ys) - y); if (k.includes('w')) { const r = b.x + b.w; x = Math.min(r - MINW, snap(b.x + m.clientX - x0, l.xs)); w = r - x; } if (k.includes('n')) { const r = b.y + b.h; y = Math.min(r - MINH, snap(b.y + m.clientY - y0, l.ys)); hh = r - y; }
+      for (const [i, q] of right || []) if (!m.ctrlKey && q.x + q.w - x - w >= MINW) { put(i, { ...q, x: x + w, w: q.x + q.w - x - w }); place(i); } for (const [i, q] of left || []) if (!m.ctrlKey && x - q.x >= MINW) { put(i, { ...q, w: x - q.x }); place(i); } for (const [i, q] of down || []) if (!m.ctrlKey && q.y + q.h - y - hh >= MINH) { put(i, { ...q, y: y + hh, h: q.y + q.h - y - hh }); place(i); } for (const [i, q] of up || []) if (!m.ctrlKey && y - q.y >= MINH) { put(i, { ...q, h: y - q.y }); place(i); } put(p.id, { x, y, w, h: hh }); place(p.id); }, mine);
+  }
+  function keys(p, e) { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d || e.target !== e.currentTarget || p.win || phone()) return; e.preventDefault(); e.stopPropagation(); const b = px(p.id), s = e.shiftKey ? 1 : 16; if (e.ctrlKey) { b.w = Math.max(MINW, b.w + d[0] * s); b.h = Math.max(MINH, b.h + d[1] * s); } else { b.x += d[0] * s; b.y = Math.max(0, b.y + d[1] * s); } put(p.id, b); place(p.id); mine(); }
+
+  // ---- windows of their own
+  const dress = w => { const d = w.document, r = document.documentElement; d.documentElement.style.cssText = r.style.cssText; d.documentElement.dataset.theme = r.dataset.theme; d.body.className = 'torn ' + [...document.body.classList].filter(c => !['phone', 'moving'].includes(c)).join(' '); let s = d.getElementById('worn'); if (!s) { s = d.createElement('style'); s.id = 'worn'; d.head.append(s); } s.textContent = document.adoptedStyleSheets.map(x => [...x.cssRules].map(q => q.cssText).join('\n')).join('\n'); }, wins = new Set(); hear('look', () => { for (const w of wins) try { dress(w); } catch {} });
+  function fit(w, title) { const d = w.document; d.title = title; const l = d.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('app.css', location.href).href; d.head.append(l); wins.add(w); dress(w); w.addEventListener('keydown', e => Keys.press(e)); w.addEventListener('pagehide', () => wins.delete(w)); }
+  async function out(id) {
+    const p = P.get(id); el(p); const b = p.el.getBoundingClientRect(), w = open('', 'edxp-' + id, `popup,width=${Math.max(300, b.width | 0)},height=${Math.max(160, b.height | 0)},left=${screenX + b.left | 0},top=${screenY + b.top | 0}`); if (!w) return toast('The browser blocked that window. Allow pop-ups for EDX Player and try again.'); fit(w, p.title + ' · EDX Player'); p.win = w; w.addEventListener('pagehide', () => back(p)); const moved = carry(p, () => { p.el.removeAttribute('style'); w.document.body.append(p.el); }); if (lay.open[id]) { p.was = lay.open[id]; delete lay.open[id]; lay.z = lay.z.filter(x => x !== id); own = true; } draw(); w.dispatchEvent(new Event('resize')); await moved;
+  }
+  async function back(p) { if (!p.win) return; const w = p.win; p.win = null; const moved = carry(p, () => desk.append(p.el)); wins.delete(w); try { w.close(); } catch {} lay.open[p.id] = p.was || lay.open[p.id] || { x: .2, y: .1, w: .5, h: .6 }; lay.z.push(p.id); own = true; keep(); draw(); await moved; }
+  /** Moving the screen stops what's on it, so it's started again where it was. */
+  async function carry(p, move) { const go = p.id === 'screen' && Player.now && !Player.paused, t = Player.deck.time, ext = Player.deck.ext?.frame; move(); if (p.id !== 'screen') return; tellAll('moved'); if (ext) Player.play(Player.at, Player.deck.live ? 0 : t); else if (Player.now && !Player.deck.ext) { const e = Player.deck.el; for (let i = 0; i < 90 && e.readyState < 1; i++) { await wait(50); if (i % 30 === 14 && e.getAttribute('src')) { e.src = e.src; }  } /* Chrome sometimes waits for ever after such a move, and asking again wakes it */ if (!Player.deck.live && !Player.deck.remake && Math.abs(e.currentTime - t) > .5) e.currentTime = t; if (Player.deck.remake && Math.abs(Player.deck.time - t) > 1.5) Player.deck.remake(t); Player.deck.apply(); if (go) Player.deck.play().catch(() => {}); } }
+
+  /** The little always-on-top player: a title that scrolls, and the buttons. */
+  let mini = null; async function small() {
+    if (mini) { mini.close(); return; } const api = globalThis.documentPictureInPicture, w = api ? await api.requestWindow({ width: 380, height: 96 }) : open('', 'edxp-mini', 'popup,width=380,height=96'); if (!w) return toast('The browser blocked that window.'); mini = w; fit(w, 'EDX Player'); w.document.body.classList.add('mini'); const v = Views.strip(w.document); w.document.body.append(v.el); const t = w.setInterval(v.draw, 250); v.draw(); w.addEventListener('pagehide', () => { w.clearInterval(t); mini = null; v.end(); });
+  }
+  const again = soon(draw, 60); addEventListener('resize', again);
+  return {
+    make, show, hide, toggle, shown, out, mini: small, draw, LAYOUTS, get names() { return [...P.values()].filter(p => !p.opt.stay2).map(p => [p.id, p.title, p.ic]); }, panel: id => P.get(id), get layout() { return own ? 'Yours' : name; }, get small() { return !!mini; }, attached, place: id => lay.open[id] && place(id), box,
+    start() { desk = $('desk'); name = Settings.v.layoutName; if (!LAYOUTS[name]) name = 'Listen'; if (Settings.v.layout?.open && Object.keys(Settings.v.layout.open).every(k => P.has(k))) { lay = structuredClone(Settings.v.layout); own = true; } draw(); },
+    use(n) { for (const p of P.values()) if (p.win) p.win.close(); name = n; own = false; Settings.set('layoutName', n); Settings.set('layout', null); draw(); },
+  };
+})();
