@@ -2,3 +2,10 @@
 /build/
 /shots/
 __pycache__/
+android/app/src/main/jniLibs/
+android/.gradle/
+android/build/
+android/app/build/
+apple/lib/
+apple/*.xcodeproj/
+apple/ios/Info.plist

@@ -30,6 +30,9 @@ var (
 	songTypes = map[string]string{"audio/mpeg": ".mp3", "audio/mp3": ".mp3", "audio/ogg": ".ogg", "application/ogg": ".ogg", "audio/flac": ".flac", "audio/x-flac": ".flac", "audio/mp4": ".m4a", "audio/x-m4a": ".m4a", "audio/wav": ".wav", "audio/x-wav": ".wav", "audio/opus": ".opus"}
 )
 
+// Phones say where things go themselves.
+var DownloadsTo, CreditsIn, Temp string
+
 const most = 600 << 20 // one song
 
 func among(u *url.URL, l []string) bool {
@@ -136,8 +139,35 @@ func Downloads() (string, error) {
 	if p := os.Getenv("EDX_PLAYER_DOWNLOADS"); p != "" {
 		return filepath.Abs(p)
 	}
+	if DownloadsTo != "" {
+		return DownloadsTo, nil
+	}
 	h, err := os.UserHomeDir()
 	return filepath.Join(h, "Music", "EDX Player"), err
+}
+
+// move puts a file where it belongs, copying it if that's on another disk.
+func move(from, to string) error {
+	if os.Rename(from, to) == nil {
+		return nil
+	}
+	a, err := os.Open(from)
+	if err != nil {
+		return err
+	}
+	defer a.Close()
+	b, err := os.OpenFile(to, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(b, a)
+	if e := b.Close(); err == nil {
+		err = e
+	}
+	if err != nil {
+		os.Remove(to)
+	}
+	return err
 }
 
 type got struct {
@@ -217,7 +247,11 @@ func (s *Server) bring(ctx context.Context, u string, f map[string]string, g *go
 	if g.Of = max(a.ContentLength, 0); g.Of > most {
 		return "", errors.New("that's too big to be a song")
 	}
-	t, err := os.CreateTemp(dir, ".coming-*")
+	tmp := dir
+	if Temp != "" {
+		tmp = Temp
+	}
+	t, err := os.CreateTemp(tmp, ".coming-*")
 	if err != nil {
 		return "", errors.New("there's no writing to " + dir)
 	}
@@ -271,10 +305,14 @@ func (s *Server) bring(ctx context.Context, u string, f map[string]string, g *go
 		}
 		to = filepath.Join(dir, fmt.Sprintf("%s (%d)%s", name, i, ext))
 	}
-	if err := os.Rename(t.Name(), to); err != nil {
+	if err := move(t.Name(), to); err != nil {
 		return "", errors.New("it couldn't be put in " + dir)
 	}
-	if c, err := os.OpenFile(filepath.Join(dir, "Credits.txt"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil { // most of these licences ask for the maker's name to travel with the song
+	credits := CreditsIn
+	if credits == "" {
+		credits = filepath.Join(dir, "Credits.txt")
+	}
+	if c, err := os.OpenFile(credits, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil { // most of these licences ask for the maker's name to travel with the song
 		line := func(s string) string { return strings.Join(strings.Fields(s), " ") }
 		fmt.Fprintf(c, "%s\n  %q by %s\n  %s %s\n  %s\n\n", filepath.Base(to), line(f["title"]), line(f["artist"]), line(f["licence"]), line(f["terms"]), line(f["page"]))
 		c.Close()

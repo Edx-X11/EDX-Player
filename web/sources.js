@@ -42,7 +42,7 @@ const Sources = (() => {
 
   /** Puts something on a deck, ready to play from a moment in it. */
   async function mount(d, i, at = 0) {
-    d.clear(); d.item = i; const stay = () => { if (d.item !== i) throw Object.assign(new Error('replaced'), { gone: true }); }; d.live = !!i.live;
+    d.clear(); d.form(i.video); d.item = i; const stay = () => { if (d.item !== i) throw Object.assign(new Error('replaced'), { gone: true }); }; d.live = !!i.live;
     if (i.kind === 'youtube') { d.ext = YouTube(d, i, at || i.from || 0); return; } if (i.kind === 'soundcloud') { d.ext = SoundCloud(d, i, at); return; } if (i.kind === 'mixcloud') { d.ext = Mixcloud(d, i, at); return; } if (i.kind === 'spotify') { d.ext = await Spotify.deck(d, i, at); stay(); return; }
     let url, odd = i.odd || ODD.test(i.name || i.src), q = '';
     if (i.kind === 'song') url = i.src; else if (i.kind === 'file') { url = Host.file(i.src); q = 'p=' + encodeURIComponent(i.src); } else if (i.kind === 'blob') { const f = held.get(i.src) || await Shelf.get('files', i.src); stay(); if (!f) throw new Error(`"${i.title}" was only here for that visit. Drop it in again.`); held.set(i.src, f); url = d.blob = URL.createObjectURL(f); } else if (i.kind === 'torrent') { url = i.src.replace(/^\//, ''); q = 'u=' + encodeURIComponent(i.src); }

@@ -13,8 +13,10 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -82,6 +84,28 @@ func (s *Server) Start(addr string) error {
 	s.host = l.Addr().String()
 	go (&http.Server{Handler: s, ReadHeaderTimeout: 10 * time.Second}).Serve(l)
 	return nil
+}
+
+// Wake listens again if the system closed our port, as phones do to apps that sleep.
+func (s *Server) Wake() {
+	if c, err := net.DialTimeout("tcp4", s.host, time.Second); err == nil {
+		c.Close()
+		return
+	}
+	s.Start(s.host)
+}
+
+// Always puts folders in the library that the person didn't have to choose.
+func (s *Server) Always(l []string) {
+	if len(l) > 0 { // iPhones move an app's folder when it's updated
+		s.mu.Lock()
+		s.roots = slices.DeleteFunc(s.roots, func(p string) bool { _, err := os.Stat(p); return err != nil })
+		s.mu.Unlock()
+	}
+	for _, p := range l {
+		os.MkdirAll(p, 0o755)
+		s.root(p, true)
+	}
 }
 
 func (s *Server) Address() string { return s.host }

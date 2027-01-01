@@ -1,0 +1,76 @@
+name: Phones
+# Builds the Android and iPhone apps, and uses each on a pretend phone
+on:
+  push: { branches-ignore: [main] }
+  workflow_call:
+    secrets: { ANDROID_KEYSTORE_BASE64: { required: false }, ANDROID_KEYSTORE_PASSWORD: { required: false }, ANDROID_KEY_ALIAS: { required: false } }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: 'phones-${{ github.workflow }}-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: stable }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '9.6.0' }
+      - run: sh android/core.sh
+      - run: |
+          if [ -n "$KEYSTORE" ]; then echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/k.jks"; export ANDROID_KEYSTORE="$RUNNER_TEMP/k.jks"; else unset ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS; echo "::notice::No signing key is set, so this build is signed with a throwaway one"; fi
+          for try in 1 2 3 4; do gradle -q -p android assembleRelease assembleDebug && break; [ $try = 4 ] && exit 1; sleep 60; done; mkdir -p dist try; cp android/app/build/outputs/apk/release/app-release.apk "dist/EDX-Player-$(cat VERSION)-android.apk"; cp android/app/build/outputs/apk/debug/app-debug.apk try/; ls -l dist try
+        env: { KEYSTORE: '${{ secrets.ANDROID_KEYSTORE_BASE64 }}', ANDROID_KEYSTORE_PASSWORD: '${{ secrets.ANDROID_KEYSTORE_PASSWORD }}', ANDROID_KEY_ALIAS: '${{ secrets.ANDROID_KEY_ALIAS }}' }
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: dist, retention-days: 14 }
+      - uses: actions/upload-artifact@v4
+        with: { name: android-try, path: try, retention-days: 3 }
+  android-try:
+    needs: android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy: { fail-fast: false, matrix: { api: [30, 34, 36] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: android-try, path: p }
+      - run: |
+          pip install --break-system-packages websockets >/dev/null; echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export ANDROID_AVD_HOME="$HOME/.config/.android/avd" PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"; I="system-images;android-${{ matrix.api }};google_apis;x86_64"
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true; sdkmanager "$I" emulator platform-tools >/dev/null; echo no | avdmanager create avd -n try -k "$I" -d pixel_5 --force
+          emulator -avd try -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 >/tmp/emu.log 2>&1 &
+          timeout 400 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done' || { cat /tmp/emu.log; exit 1; }; sleep 60
+          timeout 1200 python3 -u tests/android.py p/app-debug.apk web/songs/kettle.mp3
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'pictures-android-${{ matrix.api }}', path: shots, retention-days: 7 }
+  iphone:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: stable }
+      - run: brew install xcodegen >/dev/null && sh apple/ios/core.sh && cd apple && PLAYER_VERSION="$(cat ../VERSION)" xcodegen
+      - run: |
+          xcodebuild -quiet -project apple/EDXPlayer.xcodeproj -scheme EDXPlayer -configuration Release -sdk iphoneos -derivedDataPath build/x CODE_SIGNING_ALLOWED=NO
+          mkdir -p build/ipa/Payload dist shots; cp -R "build/x/Build/Products/Release-iphoneos/EDX Player.app" build/ipa/Payload/; (cd build/ipa && zip -qry "../../dist/EDX-Player-$(cat ../../VERSION)-iphone-unsigned.ipa" Payload); ls -l dist
+      - uses: actions/upload-artifact@v4
+        with: { name: iphone, path: dist, retention-days: 14 }
+      - name: Use it on the simulator
+        run: |
+          xcodebuild -quiet -project apple/EDXPlayer.xcodeproj -scheme EDXPlayer -configuration Release -sdk iphonesimulator -derivedDataPath build/x CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=-
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r,l in json.load(sys.stdin)['devices'].items() if 'iOS' in r for d in l if 'iPhone' in d['name']][-1])")
+          xcrun simctl boot $id; xcrun simctl bootstatus $id -b >/dev/null; xcrun simctl install $id "build/x/Build/Products/Release-iphonesimulator/EDX Player.app"
+          xcrun simctl launch $id xyz.etworks.edxplayer --try; sleep 26; xcrun simctl io $id screenshot shots/iphone.png; xcrun simctl launch $id com.apple.Preferences; sleep 35
+          f="$(xcrun simctl get_app_container $id xyz.etworks.edxplayer data)/Documents/try.json"; cat "$f"; echo
+          python3 - "$f" <<'P'
+          import json, sys
+          r = {k: json.loads(v) if v[:1] == '[' else v for k, v in json.load(open(sys.argv[1])).items()}
+          assert r['start'] == [True, 3, 'ios'], 'it starts'; assert r['playing'][0] > 2 and not r['playing'][1] and r['playing'][2] == 'audio', 'it plays'
+          on = r['away'][2] and not r['away'][1] and (r['away'][0] - r['playing'][0]) % 100 > 15; print('ok   plays on behind other apps' if on else '::warning::The sound stopped behind another app on the simulator')
+          P
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: pictures-iphone, path: shots, retention-days: 7 }

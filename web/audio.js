@@ -13,8 +13,10 @@ const Sound = (() => {
 
   class Deck {
     constructor(n) { this.n = n; this.rate = 1; this.nudge = 1; this.base = 0; this.item = null; this.ext = null; this.auto = 1; this.fadeTo = 1; this.knob = 0; this.make(); }
-    make() {
-      const v = this.el = h('video', { playsinline: true, preload: 'auto' }); v.crossOrigin = 'anonymous'; v.preservesPitch = V().keylock;
+    /** iPhones let an audio element play on in the background, and not a video one. */
+    form(video) { const t = video ? 'video' : 'audio'; if (!plain() || this.el.localName === t) return; const was = this.el; this.make(t); was.replaceWith(this.el); this.apply(); }
+    make(tag = 'video') {
+      const v = this.el = h(tag, { playsinline: true, preload: 'auto' }); if (!Phone.ios) v.crossOrigin = 'anonymous'; v.preservesPitch = V().keylock;
       for (const e of ['play', 'pause', 'ended', 'error', 'durationchange', 'loadedmetadata', 'waiting', 'playing', 'seeked', 'ratechange']) v.addEventListener(e, () => this.el === v && tellAll('deck', { deck: this, e }));
     }
     wire() {
@@ -54,7 +56,8 @@ const Sound = (() => {
     const w = v.warmth; if (N.warmth !== w) { N.warmth = w; if (!w) N.warm.curve = null; else { const k = 1 + w * 5, c = new Float32Array(2049), mid = Math.tanh(.12 * w); for (let i = 0; i < c.length; i++) { const x = i / 1024 - 1; c[i] = (Math.tanh(k * x + .12 * w) - mid) / Math.tanh(k); } N.warm.curve = c; } to(N.warmOut.gain, w ? 1 / (1 + w * .9) : 1); }
     const s = v.width; to(N.ll.gain, (1 + s) / 2); to(N.rr.gain, (1 + s) / 2); to(N.lr.gain, (1 - s) / 2); to(N.rl.gain, (1 - s) / 2); N.limit.ratio.value = v.limiter ? 20 : 1; N.limit.threshold.value = v.limiter ? -1.5 : 0; to(N.out.gain, vol()); for (const d of decks) if (d.level) to(d.level.gain, v.level ? d.auto : 1, .15);
   }
-  function wake() { if (!ctx) build(); if (ctx.state === 'suspended') ctx.resume(); }
+  /** On an iPhone, sound that goes through the equaliser stops when the screen does. So it only goes there if asked. */
+  const plain = () => Phone.ios && !V().effects; function wake() { if (plain()) return; if (!ctx) build(); if (ctx.state === 'suspended') ctx.resume(); }
   decks.push(new Deck(0), new Deck(1)); setInterval(() => decks.forEach(d => d.listen()), 200);
   hear('settings', k => ['volume', 'muted', 'eq', 'bass', 'warmth', 'width', 'keylock', 'limiter', 'level'].includes(k) && tune());
 
@@ -88,7 +91,7 @@ const Sound = (() => {
   async function capture() {
     if (captured) { captured.getTracks().forEach(t => t.stop()); captured = null; tellAll('sound'); return false; } const s = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { suppressLocalAudioPlayback: false, echoCancellation: false, noiseSuppression: false, autoGainControl: false }, preferCurrentTab: true, selfBrowserSurface: 'include', systemAudio: 'include' }); if (!s.getAudioTracks().length) { s.getTracks().forEach(t => t.stop()); throw new Error('No sound was shared. Choose this tab and tick "Also share tab audio".'); } s.getVideoTracks().forEach(t => { t.enabled = false; }); wake(); captured = s; const n = ctx.createMediaStreamSource(s); n.connect(N.heard); s.getAudioTracks()[0].onended = () => { n.disconnect(); captured = null; tellAll('sound'); }; tellAll('sound'); return true;
   }
-  return { BANDS, PRESETS, curve, decks, wake, tune, look, study, tempo, now, capture, get captured() { return !!captured; }, get ctx() { return ctx; }, get nodes() { return N; }, vol,
+  return { plain, BANDS, PRESETS, curve, decks, wake, tune, look, study, tempo, now, capture, get captured() { return !!captured; }, get ctx() { return ctx; }, get nodes() { return N; }, vol,
     preset(name) { const e = V().eq, f = BANDS[e.n]; Settings.set('eq', { ...e, on: true, g: f.map(x => Math.round(curve(PRESETS[name], x) * 10) / 10), pre: -Math.max(0, ...f.map(x => curve(PRESETS[name], x))) * .6, name }); },
     bands(n) { const e = V().eq, was_ = BANDS[e.n], pts = was_.map((f, i) => [f, e.g[i] || 0]); Settings.set('eq', { ...e, n, g: BANDS[n].map(f => Math.round(curve(pts, f) * 10) / 10) }); } };
 })();
