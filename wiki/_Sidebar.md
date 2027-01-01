@@ -3,6 +3,7 @@
 - [Getting started](Getting-Started)
 - [Searching](Searching)
 - [Phones](Phones)
+- [Podcasts](Podcasts)
 - [Free music](Free-Music)
 - [Spotify](Spotify)
 - [VRChat](VRChat)

@@ -4,14 +4,14 @@
 /** Where you stopped in things longer than 20 minutes: podcasts, mixes, audiobooks, films. */
 const Places = (() => {
   let all = {}; const key = i => Sources.key(i), long = i => i && !i.live && i.kind !== 'radio' && (i.pod || (i.dur || 0) > 1200), save = soon(() => { const l = Object.entries(all); if (l.length > 1500) all = Object.fromEntries(l.sort((a, b) => b[1].at - a[1].at).slice(0, 1200)); Store.save('places', all); }, 2000);
-  setInterval(() => { const i = Player.now, d = Player.deck; if (!long(i) || d.paused || d.live) return; const t = d.time, n = d.duration; if (!(t > 15)) return; const end = Number.isFinite(n) && n > 30 && t > n - clamp(n * .03, 8, 60), was = all[key(i)]; all[key(i)] = { t: end ? 0 : Math.floor(t), at: Date.now(), ...(end || was?.done ? { done: true } : {}) }; save(); if (end && !was?.done) tellAll('library'); }, 4000);
+  setInterval(() => { const i = Player.now, d = Player.deck; if (!long(i) || d.paused || d.live) return; const t = d.time, n = d.duration; if (!(t > 15)) return; const end = Number.isFinite(n) && n > 30 && t > n - clamp(n * .03, 8, 60), was = all[key(i)]; all[key(i)] = { t: end ? 0 : Math.floor(t), at: Date.now(), ...(end || was?.done ? { done: true } : {}) }; save(); if (end && !was?.done) tellAll('library'); }, 1000);
   return { async load() { all = await Store.load('places', {}); }, of: i => all[key(i)] || null, at: i => Settings.v.places && long(i) && all[key(i)]?.t > 20 ? all[key(i)].t : 0, done(i, v) { const k = key(i); if (v) all[k] = { t: 0, at: Date.now(), done: true }; else delete all[k]; save(); tellAll('library'); } };
 })();
 
 const Pods = (() => {
   let shows = []; const save = () => { Store.save('pods', shows); tellAll('library'); }, text = s => Free.tools.plain(Free.tools.text(s)), https = u => /^https?:\/\//.test(u || '') ? u.replace(/^http:/, 'https:') : '';
   const show = p => ({ id: uid(), kind: 'pod', src: String(p.collectionId), title: p.collectionName || p.trackName || '', artist: p.artistName || '', genre: p.primaryGenreName || '', art: https(p.artworkUrl600 || p.artworkUrl100), feed: https(p.feedUrl), link: https(p.collectionViewUrl), count: p.trackCount || 0 });
-  const episode = (s, url, e) => Sources.item('web', url, { title: text(e.title), artist: s.title, album: s.title, pod: s.src, art: https(e.art) || s.art, dur: e.dur || 0, day: e.day, link: https(e.link) || s.link, video: MOVIE.test(url.split('?')[0]), by: 'Podcast' });
+  const episode = (s, url, e) => Sources.item('web', url, { title: text(e.title), artist: s.title, pod: s.src, art: https(e.art) || s.art, dur: e.dur || 0, day: e.day, link: https(e.link) || s.link, video: MOVIE.test(url.split('?')[0]), by: 'Podcast' });
   const find = async q => ((await Free.tools.ask_('https://itunes.apple.com/search?' + new URLSearchParams({ term: q, media: 'podcast', entity: 'podcast', limit: '40' }))).results || []).filter(p => p.collectionId).map(show);
   /** A show's episodes, newest first. */
   async function episodes(s) {

@@ -10,6 +10,7 @@ Type in the box at the top and press Enter, or open **Search** in the library. E
 | Tasters | 30 seconds of nearly everything ever released, from Apple's catalogue | |
 | Concerts | Whole shows by bands who let fans record them, from the Live Music Archive | |
 | DJ mixes | Mixcloud | |
+| Podcasts | Shows, which open as their [episodes](Podcasts) | |
 | Radio | Thousands of stations | |
 | YouTube | Everything on YouTube | A free key, or yt-dlp |
 | SoundCloud | Everything on SoundCloud | yt-dlp |
