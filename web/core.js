@@ -30,7 +30,7 @@ const Settings = {
     volume: .8, muted: false, shuffle: false, repeat: 'off', fade: 0, fadeMatch: true, fadeSwap: true, gapless: true, level: true,
     eq: { on: false, n: 10, pre: 0, g: [] }, bass: 0, warmth: 0, width: 1, keylock: true, limiter: true,
     look: '', base: 'rose', tint: true, glow: true, css: '', size: 15, dots: true, skin: '', skinScale: 2, themes: [], plugins: [], visuals: [],
-    vis: 'milk', visCycle: 30, visPreset: '', wave: 'bands', time: 'left',
+    around: false, vis: 'milk', visCycle: 30, visPreset: '', wave: 'bands', time: 'left',
     lyricsFind: false, lyricsStyle: 'scroll', subSize: 100, subDelay: 0,
     ytdlp: false, saveOk: false, torrentOk: false, torrentShare: true, discord: '', discordOn: false, lastfm: null, lbToken: '', scrobble: false,
     vrc: false, vrcTo: '', vrcText: '♪ {title}\n{artist}\n{bar} {time}/{length}', vrcPaused: false, vrcAvatar: false,

@@ -1,5 +1,25 @@
 # Visualisers
 
+Pick one with the **Visualiser** button at the top of the **Screen** panel.
+
+## With YouTube and other players
+
+YouTube, SoundCloud and Mixcloud play inside their own players, which keep their sound to themselves. EDX Player can listen to its own window instead:
+
+1. Play the video and pick a visualiser. It appears around the video.
+2. Press **Let it listen**. Your browser asks, and the sound is already switched on: press **Allow**.
+
+The effects now follow what you hear. Your browser asks again each time you open EDX Player. To stop, choose **Stop listening to this player** in the same menu.
+
+- The effects go around the video because YouTube doesn't allow anything to be drawn over its player.
+- It works in Chrome, Edge, Brave and Chromium on computers. Phones, Firefox and Safari can't do it, so there the effects move by themselves.
+- The sound is only looked at while it plays. Nothing is recorded or sent anywhere.
+- Spotify is left out, because its rules don't allow visuals in time with its music.
+
+**Around the video** works with your own videos too.
+
+## Making your own
+
 Press the gear, then **Visualisers**.
 
 ```rust

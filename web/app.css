@@ -64,3 +64,6 @@ body.torn{display:flex;background:var(--panel)}body.torn>.panel{position:static;
 .vrcbubble{justify-self:center;min-height:30px;max-width:300px;text-align:center;white-space:pre-line;background:#101418ee;color:#f4f7fa;border-radius:12px;padding:8px 16px;line-height:1.4;position:relative;margin-bottom:8px}.vrcbubble::after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-8px;border:8px solid transparent;border-top-color:#101418ee;border-bottom:0}
 
 .phone ::-webkit-scrollbar,body.phone::-webkit-scrollbar{width:0;height:0}
+
+.stage.around .deckbox{inset:0;margin:auto;width:max(200px,min(66cqw,calc(64cqh*16/9)));height:max(200px,min(64cqh,calc(66cqw*9/16)));border-radius:10px;background:#000;box-shadow:0 0 0 1px #fff3,0 12px 50px #000c,0 0 calc(18px + 60px*var(--beat,0)) var(--tint)}
+.stage.around .hush{top:10px;bottom:auto}

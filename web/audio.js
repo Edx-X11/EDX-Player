@@ -88,10 +88,18 @@ const Sound = (() => {
   }
 
   /** Lets the visualisers, and only them, hear this window: for players that keep their sound to themselves. */
+  /** Other players keep their sound to themselves. Chrome and Edge can lend the sound of this very window instead, if the
+      person says yes. It's only looked at, never kept, sent or played again, and Spotify's is left alone as its rules ask. */
+  let lent = null, joined = false; const canHear = () => !Phone.on && !!navigator.mediaDevices?.getDisplayMedia && /Chrome\//.test(navigator.userAgent);
+  const route = () => { const want = !!lent && !!Player.deck.ext && Player.now?.kind !== 'spotify'; if (want === joined || !lent) return; joined = want; want ? lent.connect(N.heard) : lent.disconnect(); };
   async function capture() {
-    if (captured) { captured.getTracks().forEach(t => t.stop()); captured = null; tellAll('sound'); return false; } const s = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { suppressLocalAudioPlayback: false, echoCancellation: false, noiseSuppression: false, autoGainControl: false }, preferCurrentTab: true, selfBrowserSurface: 'include', systemAudio: 'include' }); if (!s.getAudioTracks().length) { s.getTracks().forEach(t => t.stop()); throw new Error('No sound was shared. Choose this tab and tick "Also share tab audio".'); } s.getVideoTracks().forEach(t => { t.enabled = false; }); wake(); captured = s; const n = ctx.createMediaStreamSource(s); n.connect(N.heard); s.getAudioTracks()[0].onended = () => { n.disconnect(); captured = null; tellAll('sound'); }; tellAll('sound'); return true;
+    if (captured) { captured.getTracks().forEach(t => t.stop()); deafen(); return false; } if (!canHear()) throw new Error(Phone.on ? 'Phones don\'t let an app hear other players.' : 'This browser can\'t do that. Chrome, Edge and Brave can.');
+    let s; try { s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 1 }, audio: { suppressLocalAudioPlayback: false, echoCancellation: false, noiseSuppression: false, autoGainControl: false }, preferCurrentTab: true, selfBrowserSurface: 'include', systemAudio: 'include' }); } catch (e) { if (e.name === 'NotSupportedError') throw new Error('This browser can\'t do that.'); if (e.name === 'NotAllowedError') throw new Error('It can\'t hear it without that. Press "Let it listen" to try again.'); throw e; }
+    if (!s.getAudioTracks().length) { s.getTracks().forEach(t => t.stop()); throw new Error('No sound was shared. Leave "Also allow tab audio" on in that box, then press Allow.'); } s.getVideoTracks().forEach(t => { t.enabled = false; }); wake(); captured = s; lent = ctx.createMediaStreamSource(s); joined = false; route(); s.getAudioTracks()[0].onended = deafen; tellAll('sound'); return true;
   }
-  return { plain, BANDS, PRESETS, curve, decks, wake, tune, look, study, tempo, now, capture, get captured() { return !!captured; }, get ctx() { return ctx; }, get nodes() { return N; }, vol,
+  function deafen() { if (!captured) return; captured = null; if (joined) lent.disconnect(); lent = null; joined = false; tellAll('sound'); }
+  hear('now', route); hear('state', route);
+  return { plain, BANDS, PRESETS, curve, decks, wake, tune, look, study, tempo, now, capture, canHear, get captured() { return !!captured; }, get ctx() { return ctx; }, get nodes() { return N; }, vol,
     preset(name) { const e = V().eq, f = BANDS[e.n]; Settings.set('eq', { ...e, on: true, g: f.map(x => Math.round(curve(PRESETS[name], x) * 10) / 10), pre: -Math.max(0, ...f.map(x => curve(PRESETS[name], x))) * .6, name }); },
     bands(n) { const e = V().eq, was_ = BANDS[e.n], pts = was_.map((f, i) => [f, e.g[i] || 0]); Settings.set('eq', { ...e, n, g: BANDS[n].map(f => Math.round(curve(pts, f) * 10) / 10) }); } };
 })();
