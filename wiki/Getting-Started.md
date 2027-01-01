@@ -36,7 +36,7 @@ Drag a panel by its name and it snaps to the others. Hold **Shift** to bring eve
 | Windows 11 and Windows Server, macOS 15 (Apple and Intel) | The real downloads on GitHub's own machines: opening, its window, playing with sound, skipping, Edge, Chrome and, on the Mac, Safari's engine. Not yet by a person at home |
 | FreeBSD | Built, not yet run |
 | Firefox | Not yet |
-| Podcasts | With stand-ins |
+| Podcasts | Real ones in the web version: finding, opening and playing. Following and feeds with stand-ins |
 | YouTube, SoundCloud, Spotify, Discord, VRChat, LRCLIB | With stand-ins only, not the real services |
 | Free music | The real Internet Archive and Wikimedia Commons, in the web version: searching and playing. Downloading into the library with stand-ins |
 | Torrents | Between two programs on one computer, not with a public swarm |

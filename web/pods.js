@@ -23,7 +23,7 @@ const Pods = (() => {
   const has = s => shows.some(x => x.src === s.src), star = async s => { if (has(s)) { shows = shows.filter(x => x.src !== s.src); return save(); } const k = { ...s, since: Date.now(), latest: [] }; shows.push(k); save(); await freshen(k); };
   async function freshen(k) { try { k.latest = (await episodes(k)).slice(0, 12).map(({ id, ...e }) => e); k.looked = Date.now(); save(); } catch (e) { console.warn(k.title, e.message); } }
   let looking = null; /** Asks each show you follow what's new, at most once an hour. */
-  const refresh = force => looking ||= (async () => { for (const k of shows.filter(s => force || !(Date.now() - s.looked < 36e5))) await freshen(k); })().finally(() => { looking = null; tellAll('library'); });
+  const refresh = force => looking ||= (async () => { for (const k of shows.filter(s => force || !(Date.now() - s.looked < 36e5))) await freshen(k); })().finally(() => { looking = null; });
   /** What came out since you followed each show, or its newest if nothing has, leaving out what you've heard. */
   const fresh = () => shows.flatMap(s => { const l = (s.latest || []).filter(e => !Places.of(e)?.done), n = l.filter(e => e.day > s.since); return (n.length ? n : l.slice(0, 1)).map(e => ({ ...e, id: uid() })); }).sort((a, b) => b.day - a.day).slice(0, 60);
   return { async load() { shows = await Store.load('pods', []); }, find, episodes, feed, has, star, refresh, fresh, get shows() { return shows; } };
