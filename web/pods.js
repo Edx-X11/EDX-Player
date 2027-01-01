@@ -1,0 +1,30 @@
+/* Podcasts, and remembering your place in anything long. Shows are found in Apple's public directory; what's new comes
+   from each show's own feed where the program can fetch it. (MIT) */
+'use strict';
+/** Where you stopped in things longer than 20 minutes: podcasts, mixes, audiobooks, films. */
+const Places = (() => {
+  let all = {}; const key = i => Sources.key(i), long = i => i && !i.live && i.kind !== 'radio' && (i.pod || (i.dur || 0) > 1200), save = soon(() => { const l = Object.entries(all); if (l.length > 1500) all = Object.fromEntries(l.sort((a, b) => b[1].at - a[1].at).slice(0, 1200)); Store.save('places', all); }, 2000);
+  setInterval(() => { const i = Player.now, d = Player.deck; if (!long(i) || d.paused || d.live) return; const t = d.time, n = d.duration; if (!(t > 15)) return; const end = Number.isFinite(n) && n > 30 && t > n - clamp(n * .03, 8, 60), was = all[key(i)]; all[key(i)] = { t: end ? 0 : Math.floor(t), at: Date.now(), ...(end || was?.done ? { done: true } : {}) }; save(); if (end && !was?.done) tellAll('library'); }, 4000);
+  return { async load() { all = await Store.load('places', {}); }, of: i => all[key(i)] || null, at: i => Settings.v.places && long(i) && all[key(i)]?.t > 20 ? all[key(i)].t : 0, done(i, v) { const k = key(i); if (v) all[k] = { t: 0, at: Date.now(), done: true }; else delete all[k]; save(); tellAll('library'); } };
+})();
+
+const Pods = (() => {
+  let shows = []; const save = () => { Store.save('pods', shows); tellAll('library'); }, text = s => Free.tools.plain(Free.tools.text(s)), https = u => /^https?:\/\//.test(u || '') ? u.replace(/^http:/, 'https:') : '';
+  const show = p => ({ id: uid(), kind: 'pod', src: String(p.collectionId), title: p.collectionName || p.trackName || '', artist: p.artistName || '', genre: p.primaryGenreName || '', art: https(p.artworkUrl600 || p.artworkUrl100), feed: https(p.feedUrl), link: https(p.collectionViewUrl), count: p.trackCount || 0 });
+  const episode = (s, url, e) => Sources.item('web', url, { title: text(e.title), artist: s.title, album: s.title, pod: s.src, art: https(e.art) || s.art, dur: e.dur || 0, day: e.day, link: https(e.link) || s.link, video: MOVIE.test(url.split('?')[0]), by: 'Podcast' });
+  const find = async q => ((await Free.tools.ask_('https://itunes.apple.com/search?' + new URLSearchParams({ term: q, media: 'podcast', entity: 'podcast', limit: '40' }))).results || []).filter(p => p.collectionId).map(show);
+  /** A show's episodes, newest first. */
+  async function episodes(s) {
+    if (Host.on && s.feed) try { const f = await Host.call('feed', { url: s.feed }); if (f.episodes.length) return f.episodes.map(e => episode(s, e.url, { ...e, day: Date.parse(e.date) || 0 })).sort((a, b) => b.day - a.day); } catch (e) { if (!/^\d+$/.test(s.src)) throw e; } // Apple's list will do
+    const r = (await Free.tools.ask_('https://itunes.apple.com/lookup?' + new URLSearchParams({ id: s.src, entity: 'podcastEpisode', limit: '200' }))).results || []; return r.filter(e => e.kind === 'podcast-episode' && /^https?:/.test(e.episodeUrl || '')).map(e => episode(s, e.episodeUrl, { title: e.trackName, dur: e.trackTimeMillis / 1000, day: Date.parse(e.releaseDate) || 0, art: e.artworkUrl600, link: e.trackViewUrl })).sort((a, b) => b.day - a.day);
+  }
+  /** A show from the address of its feed, for the ones Apple doesn't have. */
+  async function feed(url) { if (!Host.on) throw new Error('Feeds by address need the EDX Player app. Search by name works here.'); const f = await Host.call('feed', { url }); return { id: uid(), kind: 'pod', src: url, title: text(f.title) || new URL(url).hostname, artist: text(f.artist), art: https(f.art), feed: url, link: https(f.link), count: f.episodes.length }; }
+  const has = s => shows.some(x => x.src === s.src), star = async s => { if (has(s)) { shows = shows.filter(x => x.src !== s.src); return save(); } const k = { ...s, since: Date.now(), latest: [] }; shows.push(k); save(); await freshen(k); };
+  async function freshen(k) { try { k.latest = (await episodes(k)).slice(0, 12).map(({ id, ...e }) => e); k.looked = Date.now(); save(); } catch (e) { console.warn(k.title, e.message); } }
+  let looking = null; /** Asks each show you follow what's new, at most once an hour. */
+  const refresh = force => looking ||= (async () => { for (const k of shows.filter(s => force || !(Date.now() - s.looked < 36e5))) await freshen(k); })().finally(() => { looking = null; tellAll('library'); });
+  /** What came out since you followed each show, or its newest if nothing has, leaving out what you've heard. */
+  const fresh = () => shows.flatMap(s => { const l = (s.latest || []).filter(e => !Places.of(e)?.done), n = l.filter(e => e.day > s.since); return (n.length ? n : l.slice(0, 1)).map(e => ({ ...e, id: uid() })); }).sort((a, b) => b.day - a.day).slice(0, 60);
+  return { async load() { shows = await Store.load('pods', []); }, find, episodes, feed, has, star, refresh, fresh, get shows() { return shows; } };
+})();

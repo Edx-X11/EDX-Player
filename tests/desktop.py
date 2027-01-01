@@ -8,6 +8,8 @@ def ok(n, v, more=''): print('ok  ' if v else 'BAD ', n, '' if v else more, flus
 env = {**os.environ, 'EDX_PLAYER_FOLDER': str(T / 'settings')}; opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 def ask(name, **body):
     r = json.loads((T / 'settings/running.json').read_text()); q = urllib.request.Request(f"http://{r['address']}/api/{name}", json.dumps(body).encode(), {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + r['token']}); return json.load(opener.open(q, timeout=20))
+if S == 'Darwin': # Chrome's own welcome comes before anything else on a new Mac
+    c = pathlib.Path.home() / 'Library/Application Support/Google/Chrome'; c.mkdir(parents=True, exist_ok=True); (c / 'First Run').touch()
 # 1. as a person opens it: its own window, in the browser that's here
 p = subprocess.Popen([APP], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 for _ in range(60):

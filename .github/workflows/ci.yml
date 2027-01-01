@@ -33,7 +33,7 @@ jobs:
         with: { go-version: stable }
       - uses: actions/setup-python@v5
         with: { python-version: '3.13' }
-      - run: go test ./...
+      - run: CGO_ENABLED=0 go test ./cmd/edx-player ./internal/...
       - run: command -v zip >/dev/null || { mkdir -p "$RUNNER_TEMP/b"; printf '#!/bin/sh\nshift; o=$1; shift; 7z a -bso0 -tzip "$o" "$@"\n' > "$RUNNER_TEMP/b/zip"; chmod +x "$RUNNER_TEMP/b/zip"; echo "$RUNNER_TEMP/b" >> "$GITHUB_PATH"; }
       - run: tools/build.sh ${{ matrix.t }} && ls -l dist && mkdir -p try && cd try && { unzip -q ../dist/*.zip || 7z x ../dist/*.zip >/dev/null; } && ls
       - if: runner.os == 'macOS'
@@ -48,3 +48,6 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'pictures-${{ matrix.t }}', path: shots, retention-days: 7 }
+      - if: runner.os == 'macOS' # a Mac app has to be sealed on a Mac
+        uses: actions/upload-artifact@v4
+        with: { name: 'sealed-${{ matrix.t }}', path: dist/*.zip, retention-days: 7 }

@@ -149,6 +149,13 @@ func free(song []byte) http.Handler {
 			say(map[string]any{"files": []any{f("01 Bonnie.mp3", "01 Bonnie Loch", "VBR MP3", "original"), small, f("02 Astray.mp3", "Loch Astray", "VBR MP3", "original"), f("03 Page.mp3", "Loch Page", "VBR MP3", "original"), f("04 Slow.mp3", "Loch Slow", "VBR MP3", "original"), map[string]any{"name": "cover.jpg", "format": "JPEG"}}})
 		case h == "api.audius.co" && p == "/v1/tracks/search":
 			say(map[string]any{"data": []any{map[string]any{"id": "Ab1", "title": "Whole Song", "duration": 40, "bpm": 120, "permalink": "/a/b", "user": map[string]any{"name": "Independent"}}, map[string]any{"id": "Ab2", "title": "Locked", "is_stream_gated": true}}})
+		case h == "itunes.apple.com" && p == "/lookup":
+			say(map[string]any{"results": []any{map[string]any{"kind": "podcast"}, map[string]any{"kind": "podcast-episode", "trackName": "From Apple's list", "episodeUrl": "http://127.0.0.1:" + os.Args[1] + "/song.mp3?ep=9", "trackTimeMillis": 1500000, "releaseDate": "2026-12-01T06:00:00Z"}}})
+		case h == "itunes.apple.com" && strings.Contains(r.URL.RawQuery, "podcast"):
+			say(map[string]any{"results": []any{map[string]any{"collectionId": 77, "collectionName": "The Loch Podcast", "artistName": "Morag", "trackCount": 2, "feedUrl": "https://pod.example/feed"}, map[string]any{"collectionId": 78, "collectionName": "No Feed Here", "artistName": "Calum", "trackCount": 1, "feedUrl": "https://gone.example/feed"}}})
+		case h == "pod.example":
+			w.Header().Set("Content-Type", "application/rss+xml")
+			io.WriteString(w, `<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><title>The Loch Podcast</title><itunes:author>Morag</itunes:author><item><title>Two &amp;amp; a half</title><enclosure url="http://127.0.0.1:`+os.Args[1]+`/song.mp3?ep=2"/><pubDate>Thu, 31 Dec 2026 06:00:00 +0000</pubDate><itunes:duration>40</itunes:duration></item><item><title>One</title><enclosure url="http://127.0.0.1:`+os.Args[1]+`/song.mp3?ep=1"/><pubDate>Thu, 24 Dec 2026 06:00:00 +0000</pubDate><itunes:duration>40</itunes:duration></item></channel></rss>`)
 		case h == "itunes.apple.com":
 			say(map[string]any{"results": []any{map[string]any{"trackName": "Famous Song", "artistName": "Famous Band", "trackTimeMillis": 238000, "previewUrl": "https://audio-ssl.itunes.apple.com/x.m4a", "artworkUrl100": ""}}})
 		case h == "api.mixcloud.com":

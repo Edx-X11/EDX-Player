@@ -7,7 +7,7 @@ const Player = (() => {
 
   /** Starts something: a place in the queue. */
   async function play(n, from = 0) {
-    if (!list[n]) return; const mine = ++token; stopBlend(); const i = list[n]; past.push(list[at]?.id); if (past.length > 200) past.shift(); at = n; counted = false; loop = null; sweep(); Sound.wake();
+    if (!list[n]) return; const mine = ++token; stopBlend(); const i = list[n], left = from ? 0 : Places.at(i); if (left) { from = left; toast(`Carrying on from ${time(left)}`, 'Start again', 7000).then(v => { if (v && now() === i) seek(0); }); } past.push(list[at]?.id); if (past.length > 200) past.shift(); at = n; counted = false; loop = null; sweep(); Sound.wake();
     try {
       if (ready?.item === i && !from) { const was = deck(); on = 1 - on; ready = null; deck().fade(1); tellAll('now', i); await deck().play(); was.clear(); }
       else { ready = null; other().clear(); deck().fade(1); deck().speed(1); const m = Sources.mount(deck(), i, from); deck().starting = true; tellAll('now', i); await m; if (mine !== token) return; await deck().play(); }
@@ -34,7 +34,7 @@ const Player = (() => {
   const dropReady = () => { if (ready && !blend && ready.item !== list[nextOf()]) { ready = null; other().clear(); } };
 
   // ---- from one to the next
-  async function prepare(n) { if (Sound.plain()) return; const i = list[n], d = other(); if (!i || ready?.item === i || !mixes(i) || !mixes(now()) || ['youtube', 'soundcloud', 'mixcloud'].includes(i.kind)) return; ready = { item: i, n }; try { d.speed(1); d.fade(0, .001); await Sources.mount(d, i, 0); if (ready?.item === i) ready.ok = true; } catch { if (ready?.item === i) { ready = null; d.clear(); } } }
+  async function prepare(n) { if (Sound.plain()) return; const i = list[n], d = other(); if (!i || Places.at(i) || ready?.item === i || !mixes(i) || !mixes(now()) || ['youtube', 'soundcloud', 'mixcloud'].includes(i.kind)) return; ready = { item: i, n }; try { d.speed(1); d.fade(0, .001); await Sources.mount(d, i, 0); if (ready?.item === i) ready.ok = true; } catch { if (ready?.item === i) { ready = null; d.clear(); } } }
   const fold = (a, b) => { let r = a / b; while (r > 1.42) r /= 2; while (r < .71) r *= 2; return r; };
   async function start(secs) {
     const a = deck(), b = other(), n = ready?.n; if (!ready?.ok || blend) return false; const A = a.item, B = b.item, sa = await Sources.study(A), sb = await Sources.study(B); if (blend || !ready?.ok || deck() !== a) return false; blend = { a, b, t0: 0, secs, n }; let lead = 0, go = 0; const ra = sa?.bpm && sb?.bpm ? fold(sa.bpm * a.rate, sb.bpm) : 0;

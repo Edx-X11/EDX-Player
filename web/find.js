@@ -36,6 +36,7 @@ const Find = (() => {
     ['catalogue', 'Tasters', () => true, catalogue],
     ['shows', 'Concerts', () => true, shows],
     ['mixes', 'DJ mixes', () => true, mixcloud],
+    ['pods', 'Podcasts', () => true, q => Pods.find(q)],
     ['radio', 'Radio', () => true, async q => (await Radio.find(q)).slice(0, 40)],
   ];
   let run = 0;

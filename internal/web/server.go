@@ -30,6 +30,7 @@ import (
 type Info struct {
 	Version  string `json:"version"`
 	Platform string `json:"platform"`
+	Arch     string `json:"arch"`
 	Key      string `json:"key"`    // where the storage key is kept
 	FFmpeg   bool   `json:"ffmpeg"` // helpers found on this computer
 	YtDlp    bool   `json:"ytdlp"`
@@ -51,6 +52,7 @@ type Server struct {
 	host    string
 	mu      sync.Mutex
 	pages   map[*ws.Conn]bool
+	seen    bool
 	left    time.Time
 	links   []string
 	roots   []string // folders in the library
@@ -65,7 +67,7 @@ type Server struct {
 func New(st *store.Store, dir string, info Info) *Server {
 	b := make([]byte, 24)
 	rand.Read(b)
-	info.Platform = runtime.GOOS
+	info.Platform, info.Arch = runtime.GOOS, runtime.GOARCH
 	s := &Server{S: st, Info: info, Dir: dir, Token: hex.EncodeToString(b), pages: map[*ws.Conn]bool{}, single: map[string]bool{}, left: time.Now(), discord: &discord{}, running: make(chan bool, 3)}
 	s.bins = map[string]string{"ffmpeg": find("ffmpeg"), "ffprobe": find("ffprobe"), "yt-dlp": find("yt-dlp")}
 	s.Info.FFmpeg, s.Info.YtDlp = s.bins["ffmpeg"] != "" && s.bins["ffprobe"] != "", s.bins["yt-dlp"] != ""
@@ -129,6 +131,13 @@ func (s *Server) Alone() time.Duration {
 		return 0
 	}
 	return time.Since(s.left)
+}
+
+// Seen tells if a window has ever been open.
+func (s *Server) Seen() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.seen
 }
 
 func (s *Server) tell(op string, data any) bool {
@@ -327,6 +336,8 @@ func (s *Server) do(ctx context.Context, name string, body io.Reader) (any, erro
 		return ok, s.vrchat.feel(q.Key, q.Flag, q.Feel)
 	case "search":
 		return s.search(ctx, q.Key, q.Text)
+	case "feed":
+		return s.feed(ctx, q.URL)
 	case "free-look":
 		return s.freeLook(ctx, q.URL)
 	case "free-get":
@@ -346,7 +357,7 @@ func (s *Server) window(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.mu.Lock()
-	s.pages[c] = true
+	s.pages[c], s.seen = true, true
 	s.mu.Unlock()
 	done := make(chan bool)
 	go func() {

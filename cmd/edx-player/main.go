@@ -174,7 +174,7 @@ func run(args []string) error {
 		case <-stop:
 			return nil
 		case <-time.After(3 * time.Second):
-			if s.Alone() > 45*time.Second {
+			if n := s.Alone(); n > 10*time.Minute || s.Seen() && n > 45*time.Second { // a browser's own welcome can come first
 				return nil
 			}
 		}

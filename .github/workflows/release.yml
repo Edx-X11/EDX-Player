@@ -26,7 +26,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { path: phones }
       - run: |
-          tools/build.sh; cp phones/iphone/* dist/; cp "docs/news/$V.md" notes.md
+          tools/build.sh; cp phones/sealed-darwin-*/*.zip dist/; [ $(ls phones/sealed-darwin-*/*.zip | wc -l) = 2 ]; cp phones/iphone/* dist/; cp "docs/news/$V.md" notes.md
           if [ -n "$KEY" ]; then cp phones/android/* dist/; else # signed with a key made for this build alone. Android won't put a newer one over it
             cp phones/android/*.apk "dist/EDX-Player-$V-android-test.apk"; printf '\nThe Android app is a test build: take it off your phone before installing the next version.\n' >> notes.md; echo '::warning title=The Android app has no lasting key::Run sh android/key.sh once. Releases after that can update the app.'
           fi

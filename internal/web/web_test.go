@@ -197,3 +197,19 @@ func TestFreeMusic(t *testing.T) {
 		t.Error(len(n))
 	}
 }
+
+func TestFeeds(t *testing.T) {
+	f, err := readFeed(strings.NewReader(`<?xml version="1.0" encoding="ISO-8859-1"?><rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom"><channel>
+<atom:link href="https://x.example/feed" rel="self"/><title>Caf` + "\xe9" + ` &amp; Co</title><link>https://x.example/</link><itunes:author>Somebody</itunes:author><image><url>http://x.example/small.png</url></image><itunes:image href="https://x.example/big.jpg"/>
+<item><itunes:title>Short name</itunes:title><title>One: the whole name</title><enclosure url="https://x.example/1.mp3?a=1&amp;b=2" type="audio/mpeg"/><pubDate>Fri, 1 Jan 2027 06:00:00 +0000</pubDate><itunes:duration>1:02:05</itunes:duration></item>
+<item><title>No sound</title></item><item><title>Bad link</title><enclosure url="file:///etc/passwd"/></item></channel></rss>`))
+	if err != nil || f.Title != "Café & Co" || f.Artist != "Somebody" || f.Art != "https://x.example/big.jpg" || f.Link != "https://x.example/" || len(f.Episodes) != 1 {
+		t.Fatalf("%v %+v", err, f)
+	}
+	if e := f.Episodes[0]; e.Title != "One: the whole name" || e.URL != "https://x.example/1.mp3?a=1&b=2" || e.Dur != 3725 || e.Date != "2027-01-01T06:00:00Z" {
+		t.Errorf("%+v", e)
+	}
+	if _, err := readFeed(strings.NewReader("<html><body>Hello</body></html>")); err == nil {
+		t.Error("took a web page for a feed")
+	}
+}
