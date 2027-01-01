@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -22,8 +23,8 @@ import (
 // Free music: songs their makers let everyone have. Searches and downloads only go to the places below, and a
 // redirect to anywhere else is refused.
 var (
-	libraries = []string{"archive.org", "commons.wikimedia.org", "api.audius.co", "api.mixcloud.com", "itunes.apple.com"}
-	keepers   = []string{".archive.org", "upload.wikimedia.org"}
+	libraries = []string{"archive.org", "commons.wikimedia.org", "api.audius.co", "api.mixcloud.com", "itunes.apple.com", "ccmixter.org", "incompetech.com", "api.jamendo.com"}
+	keepers   = []string{".archive.org", "upload.wikimedia.org", "ccmixter.org", "incompetech.com", ".jamendo.com", "api.audius.co"}
 	slots     = make(chan bool, 3) // three at a time
 	gets      sync.Map             // downloads under way: key -> cancel
 	writing   sync.Mutex
@@ -47,6 +48,9 @@ func among(u *url.URL, l []string) bool {
 	}
 	return false
 }
+
+// handed is what Audius passes on to whichever of its many machines has the song.
+var handed = regexp.MustCompile(`^https://api\.audius\.co/v1/tracks/\w+/download(\?|$)`)
 
 // StandIn answers for those places in the tests.
 var StandIn string
@@ -77,7 +81,7 @@ func (s *Server) fetch(ctx context.Context, u string, l []string, from int64) (*
 		q.Header.Set("Range", fmt.Sprintf("bytes=%d-", from))
 	}
 	c := &http.Client{Transport: instead{}, CheckRedirect: func(r *http.Request, was []*http.Request) error {
-		if len(was) > 6 || !among(r.URL, l) {
+		if len(was) > 6 || !(among(r.URL, l) || handed.MatchString(u) && among(r.URL, []string{"." + r.URL.Hostname()}) && strings.Contains(r.URL.Hostname(), ".") && net.ParseIP(r.URL.Hostname()) == nil) {
 			return errors.New("it was sent somewhere else")
 		}
 		return nil
@@ -189,6 +193,13 @@ func (s *Server) freeGet(key, u string, f map[string]string) error {
 	if key == "" || err != nil || !among(x, keepers) {
 		return errors.New("that isn't one of the free music libraries")
 	}
+	return s.job(key, func(ctx context.Context, g *got) (string, error) { return s.bring(ctx, u, f, g) })
+}
+
+func (s *Server) job(key string, do func(context.Context, *got) (string, error)) error {
+	if key == "" {
+		return errors.New("it has no name")
+	}
 	ctx, off := context.WithCancel(context.Background())
 	if _, was := gets.LoadOrStore(key, off); was {
 		off()
@@ -204,7 +215,7 @@ func (s *Server) freeGet(key, u string, f map[string]string) error {
 			return
 		}
 		g := got{Key: key}
-		p, err := s.bring(ctx, u, f, &g)
+		p, err := do(ctx, &g)
 		if ctx.Err() != nil {
 			g.Gone = true
 		} else if err != nil {
@@ -328,21 +339,11 @@ func (s *Server) bring(ctx context.Context, u string, f map[string]string, g *go
 		return "", errors.New("it couldn't be written. Is the disk full?")
 	}
 	os.Chmod(t.Name(), 0o644)
-	name := plain(f["title"])
-	if f["artist"] != "" {
-		name = plain(f["artist"] + " - " + f["title"])
-	}
 	writing.Lock()
 	defer writing.Unlock()
-	to := filepath.Join(dir, name+ext)
-	for i := 2; ; i++ {
-		if _, err := os.Lstat(to); errors.Is(err, os.ErrNotExist) {
-			break
-		}
-		to = filepath.Join(dir, fmt.Sprintf("%s (%d)%s", name, i, ext))
-	}
-	if err := move(t.Name(), to); err != nil {
-		return "", errors.New("it couldn't be put in " + dir)
+	to, err := s.keep(t.Name(), dir, ext, f)
+	if err != nil {
+		return "", err
 	}
 	credits := CreditsIn
 	if credits == "" {
@@ -352,6 +353,25 @@ func (s *Server) bring(ctx context.Context, u string, f map[string]string, g *go
 		line := func(s string) string { return strings.Join(strings.Fields(s), " ") }
 		fmt.Fprintf(c, "%s\n  %q by %s\n  %s %s\n  %s\n\n", filepath.Base(to), line(f["title"]), line(f["artist"]), line(f["licence"]), line(f["terms"]), line(f["page"]))
 		c.Close()
+	}
+	return to, nil
+}
+
+// keep names a finished download, puts it in its folder and makes sure the library looks there.
+func (s *Server) keep(from, dir, ext string, f map[string]string) (string, error) {
+	name := plain(f["title"])
+	if f["artist"] != "" {
+		name = plain(f["artist"] + " - " + f["title"])
+	}
+	to := filepath.Join(dir, name+ext)
+	for i := 2; ; i++ {
+		if _, err := os.Lstat(to); errors.Is(err, os.ErrNotExist) {
+			break
+		}
+		to = filepath.Join(dir, fmt.Sprintf("%s (%d)%s", name, i, ext))
+	}
+	if err := move(from, to); err != nil {
+		return "", errors.New("it couldn't be put in " + dir)
 	}
 	if _, err := s.real(to); err != nil { // not in the library's folders yet
 		if _, err := s.root(dir, true); err != nil {

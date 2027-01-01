@@ -69,7 +69,7 @@ func New(st *store.Store, dir string, info Info) *Server {
 	rand.Read(b)
 	info.Platform, info.Arch = runtime.GOOS, runtime.GOARCH
 	s := &Server{S: st, Info: info, Dir: dir, Token: hex.EncodeToString(b), pages: map[*ws.Conn]bool{}, single: map[string]bool{}, left: time.Now(), discord: &discord{}, running: make(chan bool, 3)}
-	s.bins = map[string]string{"ffmpeg": find("ffmpeg"), "ffprobe": find("ffprobe"), "yt-dlp": find("yt-dlp")}
+	s.bins = map[string]string{"ffmpeg": find("ffmpeg"), "ffprobe": find("ffprobe"), "yt-dlp": find("yt-dlp"), "deno": find("deno")}
 	s.Info.FFmpeg, s.Info.YtDlp = s.bins["ffmpeg"] != "" && s.bins["ffprobe"] != "", s.bins["yt-dlp"] != ""
 	if b, err := st.Read("roots"); err == nil {
 		json.Unmarshal(b, &s.roots)
@@ -342,6 +342,8 @@ func (s *Server) do(ctx context.Context, name string, body io.Reader) (any, erro
 		return s.freeLook(ctx, q.URL)
 	case "free-get":
 		return ok, s.freeGet(q.Key, q.URL, q.Form)
+	case "keep":
+		return ok, s.save(q.Key, q.URL, q.Text, q.Form)
 	case "free-stop":
 		s.freeStop(q.Key)
 		return ok, nil

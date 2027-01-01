@@ -1,5 +1,5 @@
-/* Free music: finds songs whose makers let everyone have them, and downloads them. It looks in two places, and either
-   can be away without spoiling the other. Only things with a Creative Commons or public domain licence are shown. (MIT) */
+/* Free music: finds songs whose makers let everyone have them, and downloads them. Any of the
+   places can be away without spoiling the rest. Only songs under an open licence, or that the artist lets people download, are shown. (MIT) */
 'use strict';
 const Free = (() => {
   const KINDS = ['ambient', 'chiptune', 'downtempo', 'drum and bass', 'dub', 'electronic', 'experimental', 'folk', 'funk', 'hip hop', 'house', 'jazz', 'metal', 'noise', 'pop', 'punk', 'rock', 'synthwave', 'techno', 'trance'];
@@ -33,23 +33,59 @@ const Free = (() => {
     const q = [...w, ...(kind ? words(kind) : [])].join(' '); if (!q) return { list: [], more: false }; const r = await ask_('https://commons.wikimedia.org/w/api.php?' + new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', origin: '*', generator: 'search', gsrnamespace: '6', gsrlimit: '20', gsroffset: String((page - 1) * 20), gsrsearch: `filetype:audio deepcategory:"Audio files of music" ${q}`, prop: 'videoinfo', viprop: 'url|size|mime|extmetadata' }));
     return { more: !!r.continue, list: (r.query?.pages || []).sort((a, b) => a.index - b.index).map(x => { const v = x.videoinfo?.[0], m = v?.extmetadata || {}, g = k => text(m[k]?.value); if (!v || !(v.duration >= 40) || !/\.(ogg|oga|opus|mp3|flac|wav)(\?|$)/i.test(v.url)) return null; const lic = licence(m.LicenseUrl?.value) || (g('License') === 'pd' ? { short: 'Public domain', name: 'Public domain', url: v.descriptionurl, says: 'Free for anything' } : null), artist = plain(g('Artist')).slice(0, 120); return lic && item(v.url.split('?')[0], { title: neat(x.title.replace(/^File:|\.\w+$/g, ''), artist), artist, dur: v.duration, size: v.size, kbps: Math.round(v.size * 8 / v.duration / 1000), link: v.descriptionurl, licence: lic, by: 'Wikimedia Commons' }); }).filter(Boolean) };
   }
+  /** Audius: songs whose artists turned downloading on. Ones that ask for money or a follow are left out. */
+  const AGENRE = { 'drum and bass': 'Drum & Bass', 'hip hop': 'Hip-Hop/Rap' }, aname = k => AGENRE[k] || k.replace(/^\w/, c => c.toUpperCase());
+  function audius(t) {
+    if (!t.is_downloadable || t.is_download_gated || t.is_stream_gated || t.access?.download === false) return {}; const cc = /\bCC (BY(?:-[A-Z]{2})*)\b/i.exec(t.license || ''), link = 'https://audius.co' + t.permalink;
+    return { free: true, get: `https://api.audius.co/v1/tracks/${t.id}/download?app_name=EDX-Player`, licence: (cc && licence(`https://creativecommons.org/licenses/${cc[1].toLowerCase()}/4.0/`)) || { short: 'Free copy', name: 'Free copy from the artist', url: link, says: 'The artist lets you keep a copy. Ask them before you share it or use it in something' } };
+  }
+  async function fromAudius(w, kind, page) {
+    const g = kind ? aname(kind) : '', p = new URLSearchParams({ limit: '50', offset: String((page - 1) * 50), app_name: 'EDX-Player' }); if (w.length) p.set('query', w.join(' ')); else { p.set('time', 'month'); if (g) p.set('genre', g); }
+    const l = (await ask_(`https://api.audius.co/v1/tracks/${w.length ? 'search' : 'trending'}?${p}`)).data || []; return { more: l.length === 50, list: l.filter(t => /^\w+$/.test(t.id) && !t.is_delete && (!g || t.genre === g)).map(t => { const f = audius(t); return f.free && Sources.item('web', `https://api.audius.co/v1/tracks/${t.id}/stream?app_name=EDX-Player`, { ...f, title: t.title, artist: t.user?.name || '', genre: t.genre || '', dur: t.duration, art: /^https:/.test(t.artwork?.['480x480'] || '') ? t.artwork['480x480'] : '', link: 'https://audius.co' + t.permalink, by: 'Audius' }); }).filter(Boolean) };
+  }
+  /** ccMixter: people remixing each other, all under Creative Commons. */
+  async function mixter(w, kind, page) {
+    const p = new URLSearchParams({ f: 'json', limit: '25', offset: String((page - 1) * 25), sort: 'rank' }); if (w.length) { p.set('search', w.join(' ')); p.set('search_type', 'all'); } if (kind) p.set('tags', kind.replace(/ /g, '_')); const l = await ask_('https://ccmixter.org/api/query?' + p); if (!Array.isArray(l)) return { list: [], more: false };
+    return { more: l.length === 25, list: l.map(u => { const f = (u.files || []).find(f => /\.mp3$/i.test(f.download_url || '')), lic = licence(u.license_url), tags = u.upload_tags || ''; if (!f || !lic || u.upload_extra?.nsfw || (/,acappella,/.test(tags) && !/,remix,/.test(tags))) return null; const dur = secs(f.file_format_info?.ps), by = plain(u.user_real_name || u.user_name || ''); return item(f.download_url.replace(/^http:/, 'https:'), { title: neat(text(u.upload_name), by), artist: by, dur, size: +f.file_rawsize || 0, kbps: dur ? Math.round(f.file_rawsize * 8 / dur / 1000) : 0, link: u.file_page_url, licence: lic, by: 'ccMixter' }); }).filter(Boolean) };
+  }
+  /** Incompetech: Kevin MacLeod's own music, which half the videos on the internet have used. It's one list, so it's asked for once. */
+  let pieces = null; async function macleod(w, kind, page) {
+    pieces ||= ask_('https://incompetech.com/music/royalty-free/pieces.json').catch(e => { pieces = null; throw e; }); const all = await pieces, k = [...w, ...(kind ? words(kind) : [])], l = all.filter(x => { const t = `${x.title} Kevin MacLeod ${x.feel || ''} ${x.instruments || ''} ${kind ? x.description || '' : ''}`; return k.every(y => starts(t, y)); }), n = (page - 1) * 20;
+    return { more: l.length > n + 20, list: l.slice(n, n + 20).map(x => { const lic = licence(x.license); return lic && /^https:\/\/incompetech\.com\/.+\.mp3$/i.test(x.url) && item(x.url, { title: text(x.title), artist: 'Kevin MacLeod', dur: secs(x.length), bpm: +x.bpm || 0, genre: '', link: 'https://incompetech.com/music/royalty-free/music.html', licence: lic, by: 'Incompetech' }); }).filter(Boolean) };
+  }
+  /** Jamendo: the biggest of them. It asks for a client ID, which is free. */
+  async function jamendo(w, kind, page) {
+    const r = await ask_('https://api.jamendo.com/v3.0/tracks/?' + new URLSearchParams({ client_id: Settings.v.jamendoId, format: 'json', limit: '40', offset: String((page - 1) * 40), audiodlformat: 'mp32', ...(w.length ? { search: w.join(' ') } : { order: 'popularity_month' }), ...(kind ? { fuzzytags: kind.replace(/ /g, '') } : {}) })); if (r.headers?.status !== 'success') throw new Error('Jamendo says: ' + (r.headers?.error_message || 'no')); const l = r.results || [];
+    return { more: l.length === 40, list: l.map(t => { const lic = licence(t.license_ccurl); return lic && t.audiodownload_allowed && /^https:/.test(t.audiodownload) && item(t.audiodownload, { title: plain(t.name), artist: plain(t.artist_name), album: plain(t.album_name || ''), dur: +t.duration || 0, art: t.image || '', link: t.shareurl, licence: lic, by: 'Jamendo' }); }).filter(Boolean) };
+  }
+  // The last two don't let web pages ask them, so they need the program
+  const PLACES = [['The Internet Archive', archive], ['Audius', fromAudius], ['Jamendo', jamendo, () => !!Settings.v.jamendoId], ['Wikimedia Commons', commons], ['ccMixter', mixter, () => Host.on], ['Incompetech', macleod, () => Host.on]];
   async function find(q, kind, page = 1) {
-    const w = words(q), r = await Promise.allSettled([archive(w, kind, page), commons(w, kind, page)]), good = r.filter(x => x.status === 'fulfilled').map(x => x.value); if (!good.length) throw r[0].reason; const seen = new Set(), rank = i => { const t = i.title.toLowerCase(), a = i.artist.toLowerCase(); return w.reduce((s, x) => s + (starts(t, x) ? 2 : 0) + (starts(a, x) ? 2 : 0), 0) + (w.length && t === w.join(' ') ? 3 : 0); };
-    return { list: good.flatMap(g => g.list).filter(i => { const k = (i.artist + '|' + i.title).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).map((i, n) => [rank(i), n, i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(x => x[2]), more: good.some(g => g.more), away: r.map((x, i) => x.status === 'rejected' ? ['The Internet Archive', 'Wikimedia Commons'][i] : '').filter(Boolean) };
+    const w = words(q), P = PLACES.filter(p => !p[2] || p[2]()), r = await Promise.allSettled(P.map(p => p[1](w, kind, page))), good = r.filter(x => x.status === 'fulfilled').map(x => x.value); if (!good.length) throw r[0].reason; const seen = new Set(), rank = i => { const t = i.title.toLowerCase(), a = i.artist.toLowerCase(); return w.reduce((s, x) => s + (starts(t, x) ? 2 : 0) + (starts(a, x) ? 2 : 0), 0) + (w.length && t === w.join(' ') ? 3 : 0); };
+    return { list: good.flatMap(g => g.list.map((i, n) => [rank(i), n, i])).filter(([, , i]) => { const k = (i.artist + '|' + i.title).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(x => x[2]), more: good.some(g => g.more), away: r.map((x, i) => x.status === 'rejected' ? P[i][0] : '').filter(Boolean) };
   }
 
   // ---- downloads
   const jobs = []; const job = k => jobs.find(j => j.id === k);
   async function get(i) {
-    if (jobs.some(j => j.item.src === i.src && !['failed', 'stopped'].includes(j.state))) return; if (!Host.on) { const a = h('a', { href: i.src, download: '', target: '_blank', rel: 'noopener' }); document.body.append(a); a.click(); a.remove(); return toast('Your browser is fetching it. Remember to name the artist if you share it.'); }
+    if (jobs.some(j => j.item.src === i.src && !['failed', 'stopped'].includes(j.state))) return; if (!Host.on) { const a = h('a', { href: i.get || i.src, download: '', target: '_blank', rel: 'noopener' }); document.body.append(a); a.click(); a.remove(); return toast('Your browser is fetching it. Remember to name the artist if you share it.'); }
     const old = jobs.findIndex(j => j.item.src === i.src); if (old >= 0) jobs.splice(old, 1); const j = { id: uid(), item: i, n: 0, of: i.size || 0, state: 'waiting', speed: 0 }; jobs.unshift(j); tellAll('free');
-    try { await Host.call('free-get', { key: j.id, url: i.src, form: { title: i.title || 'Untitled', artist: i.artist || '', licence: i.licence.name, terms: i.licence.url, page: i.link || '' } }); } catch (e) { j.state = 'failed'; j.error = e.message; tellAll('free'); }
+    try { await Host.call('free-get', { key: j.id, url: i.get || i.src, form: { title: i.title || 'Untitled', artist: i.artist || '', licence: i.licence.name, terms: i.licence.url, page: i.link || '' } }); } catch (e) { j.state = 'failed'; j.error = e.message; tellAll('free'); }
   }
   hear('host.free', async m => {
     const j = job(m.key); if (!j) return; const t = performance.now(); if (j.at && m.n > j.n) { const s = (m.n - j.n) / (t - j.at) * 1000; j.speed = j.speed ? j.speed * .7 + s * .3 : s; } j.at = t; j.n = m.n || j.n; if (m.of) j.of = m.of;
-    if (m.gone) j.state = 'stopped'; else if (m.error) { j.state = 'failed'; j.error = m.error; } else if (m.path) { j.state = 'done'; j.n = j.of = m.n; j.path = m.path; Host.roots = m.roots; tellAll('free'); await Library.got(m.path, j.item).catch(oops); } else j.state = 'going'; tellAll('free');
+    if (m.gone) j.state = 'stopped'; else if (m.error) { j.state = 'failed'; j.error = m.error; } else if (m.path) { j.state = 'done'; j.n = j.of = m.n; j.path = m.path; Host.roots = m.roots; tellAll('free'); await Library.got(m.path, /^(YouTube video|SoundCloud)$/.test(j.item.title) ? { ...j.item, title: '' } : j.item).catch(oops); } else j.state = 'going'; tellAll('free');
   }); hear('host.down', () => { for (const j of jobs) if (['waiting', 'going'].includes(j.state)) { j.state = 'failed'; j.error = 'The program closed.'; } tellAll('free'); });
+  /** Keeps a page's sound or video through yt-dlp, for the person's own things and ones they're allowed to keep. */
+  const canSave = i => !!(Host.on && Host.info.ytdlp && Settings.v.ytdlp && !i.live && i.src !== 'list' && ['youtube', 'soundcloud', 'mixcloud', 'page'].includes(i.kind) && /^https?:/.test(i.link || ''));
+  async function save(i, want) {
+    if (!Settings.v.saveOk) { if (!await ask('Saving from websites', 'Save what\'s yours, or what its maker lets you keep. YouTube and SoundCloud don\'t allow saving other things, and most songs there belong to somebody.', 'I understand')) return; Settings.set('saveOk', true); }
+    const src = i.link + '#' + want; if (jobs.some(j => j.item.src === src && ['waiting', 'going'].includes(j.state))) return toast('That\'s already on its way.'); const old = jobs.findIndex(j => j.item.src === src); if (old >= 0) jobs.splice(old, 1);
+    const j = { id: uid(), item: { ...i, src, id: uid() }, save: want, n: 0, of: 0, state: 'waiting', speed: 0 }; jobs.unshift(j); tellAll('free'); toast('Saving ' + (i.title || 'it'));
+    try { await Host.call('keep', { key: j.id, url: i.link, text: want, form: { title: /^(YouTube video|SoundCloud)$/.test(i.title) ? '' : i.title || '', artist: i.artist || '' } }); } catch (e) { j.state = 'failed'; j.error = e.message; tellAll('free'); }
+  }
+  const again = j => j.save ? save({ ...j.item, src: j.item.link }, j.save) : get(j.item);
   const stop = j => Host.call('free-stop', { key: j.id }).catch(oops), clear = () => { for (let n = jobs.length; n--;) if (!['waiting', 'going'].includes(jobs[n].state)) jobs.splice(n, 1); tellAll('free'); };
   const has = i => jobs.find(j => j.item.src === i.src)?.state || (Library.items.some(x => x.free === i.src) ? 'done' : '');
-  return { tools: { ask_, text, plain, words, songs }, KINDS, find, get, stop, clear, licence, has, jobs };
+  return { audius, PLACES, tools: { ask_, text, plain, words, songs }, KINDS, find, get, save, canSave, again, stop, clear, licence, has, jobs };
 })();

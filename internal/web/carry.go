@@ -439,6 +439,7 @@ func (s *Server) resolve(ctx context.Context, u string) (any, error) {
 	defer stop()
 	c := exec.CommandContext(ctx, s.bins["yt-dlp"], "--ignore-config", "--no-warnings", "--no-playlist", "-J", "-f", "b[protocol^=http]/ba[protocol^=http]/b/ba", "--", u)
 	quiet(c)
+	s.helpers(c)
 	var bad bytes.Buffer
 	c.Stderr = &bad
 	b, err := c.Output()

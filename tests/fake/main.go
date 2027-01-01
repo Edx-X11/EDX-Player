@@ -147,6 +147,29 @@ func free(song []byte) http.Handler {
 			small := f("01 Bonnie_64kb.mp3", "Bonnie Loch", "64Kbps MP3", "derivative")
 			small["original"] = "01 Bonnie.mp3"
 			say(map[string]any{"files": []any{f("01 Bonnie.mp3", "01 Bonnie Loch", "VBR MP3", "original"), small, f("02 Astray.mp3", "Loch Astray", "VBR MP3", "original"), f("03 Page.mp3", "Loch Page", "VBR MP3", "original"), f("04 Slow.mp3", "Loch Slow", "VBR MP3", "original"), map[string]any{"name": "cover.jpg", "format": "JPEG"}}})
+		case h == "api.audius.co" && strings.HasSuffix(p, "/download"):
+			http.Redirect(w, r, "https://node7.example/x/song.mp3", http.StatusFound)
+		case h == "ccmixter.org" && p == "/api/query":
+			u := func(n, l, tags string) map[string]any {
+				return map[string]any{"upload_name": n, "user_real_name": "Remixer", "license_url": l, "upload_tags": tags, "file_page_url": "https://ccmixter.org/files/r/1", "files": []any{map[string]any{"download_url": "https://ccmixter.org/content/r/song.mp3", "file_rawsize": len(song), "file_format_info": map[string]any{"ps": "0:40"}}}}
+			}
+			say([]any{u("Loch Remix", "http://creativecommons.org/licenses/by/3.0/", ",remix,"), u("Old Licence", "http://creativecommons.org/licenses/sampling+/1.0/", ",remix,"), u("Just a Voice", "http://creativecommons.org/licenses/by/3.0/", ",acappella,")})
+		case h == "incompetech.com" && strings.HasSuffix(p, "pieces.json"):
+			say([]any{map[string]any{"title": "Loch Piece", "length": "00:00:40", "feel": "Calming", "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Loch%20Piece.mp3", "license": "https://creativecommons.org/licenses/by/4.0/"}, map[string]any{"title": "Elsewhere", "length": "00:00:40", "url": "https://incompetech.com/e.mp3", "license": "https://creativecommons.org/licenses/by/4.0/"}})
+		case h == "api.jamendo.com":
+			if r.URL.Query().Get("client_id") != "abcd1234" {
+				say(map[string]any{"headers": map[string]any{"status": "failed", "error_message": "Your credential is not authorized."}})
+				return
+			}
+			t := func(n string, ok bool) map[string]any {
+				return map[string]any{"name": n, "artist_name": "Jam", "duration": 40, "license_ccurl": "http://creativecommons.org/licenses/by-sa/3.0/", "audiodownload": "https://prod-1.storage.jamendo.com/download/track/1/mp32/song.mp3", "audiodownload_allowed": ok, "shareurl": "https://www.jamendo.com/track/1"}
+			}
+			say(map[string]any{"headers": map[string]any{"status": "success"}, "results": []any{t("Loch Jam", true), t("Only to Hear", false)}})
+		case h == "api.audius.co" && p == "/v1/tracks/search" && r.URL.Query().Get("query") == "loch":
+			t := func(id, n string, get, paid bool) map[string]any {
+				return map[string]any{"id": id, "title": n, "duration": 40, "permalink": "/a/" + id, "user": map[string]any{"name": "Independent"}, "is_downloadable": get, "is_download_gated": paid, "license": "All rights reserved"}
+			}
+			say(map[string]any{"data": []any{t("Ab3", "Loch Gift", true, false), t("Ab4", "Loch for Sale", true, true), t("Ab5", "Loch to Hear", false, false)}})
 		case h == "api.audius.co" && p == "/v1/tracks/search":
 			say(map[string]any{"data": []any{map[string]any{"id": "Ab1", "title": "Whole Song", "duration": 40, "bpm": 120, "permalink": "/a/b", "user": map[string]any{"name": "Independent"}}, map[string]any{"id": "Ab2", "title": "Locked", "is_stream_gated": true}}})
 		case h == "itunes.apple.com" && p == "/lookup":
