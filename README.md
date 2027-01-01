@@ -15,11 +15,13 @@ Themed with <a href="https://github.com/Edx-X11/E_DX-Rose">E_DX Rose</a>, script
 | **Radio** | Search thousands of stations, or paste an address. Song names appear where the station sends them |
 | **YouTube and SoundCloud** | Paste a link. They play in their own players, driven by EDX Player's controls |
 | **Spotify** | With Premium and a free client ID of your own. [How](wiki/Spotify.md) |
+| **Free music** | Search for songs whose makers let everyone have them, hear them, and download them. [How](wiki/Free-Music.md) |
 | **Torrents** | Paste a magnet link and it plays while it arrives. Every square in the Swarm panel is a piece |
 | **Other sites** | Through [yt-dlp](https://github.com/yt-dlp/yt-dlp), if you install it and turn it on |
 
 ## What's in it
 
+- **Three songs in the box**, written for it: *Clyde at Midnight* (synthwave), *Kettle On* (lo-fi) and *Ceilidh in the Stairwell* (a jig). They're CC0, so use them in anything.
 - **Two decks.** Songs blend with their beats lined up and the bass swapped half way. Filters, tempo, crossfader and A-B loops.
 - **Panels that snap together**, and leave as windows of their own. Five layouts, or yours.
 - **A waveform for a seek bar**, with lows, middle and highs in different colours, so you can see the drop coming.
@@ -36,6 +38,8 @@ Themed with <a href="https://github.com/Edx-X11/E_DX-Rose">E_DX Rose</a>, script
 
 | | |
 |---|---|
+| <img src="docs/free-music.png" alt="Searching for free music, with downloads under it"> | <img src="docs/box.png" alt="The three songs that come with it"> |
+| **Free music** (the songs here are made up) | **The three in the box** |
 | <img src="docs/mix.png" alt="The mixer, blending two songs"> | <img src="docs/classic.png" alt="The Rose 97 Winamp skin"> |
 | **Mix** | **Classic**, wearing Rose 97 |
 | <img src="docs/separates.png" alt="The Separates theme"> | <img src="docs/walkman.png" alt="The Pocket cassette theme"> |

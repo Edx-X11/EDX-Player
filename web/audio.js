@@ -36,7 +36,7 @@ const Sound = (() => {
     /** Steady loudness: from the file's own figure, from measuring it, or by listening as it plays. */
     gain(db_) { this.auto = clamp(db(db_), .1, 4); if (this.level) to(this.level.gain, V().level ? this.auto : 1, .15); }
     listen() { if (!this.ear || this.el.paused || this.measured || !V().level) return; const b = this.buf ||= new Float32Array(2048); this.ear.getFloatTimeDomainData(b); let s = 0; for (const x of b) s += x * x; s = Math.sqrt(s / b.length); if (s < .003) return; this.avg = this.avg ? this.avg * .985 + s * .015 : s; this.gain(clamp(-17 - 20 * Math.log10(this.avg), -12, 9)); }
-    clear() { this.ext?.end(); this.ext = null; this.el.pause(); this.el.removeAttribute('src'); this.el.load(); if (this.blob) URL.revokeObjectURL(this.blob); this.blob = null; this.item = null; this.base = 0; this.long = 0; this.live = false; this.remake = null; this.measured = false; this.avg = 0; this.nudge = 1; if (this.src) { this.bass(0, .01); this.gain(0); } }
+    clear() { this.feed?.abort(); this.feed = null; this.ext?.end(); this.ext = null; this.el.pause(); this.el.removeAttribute('src'); this.el.load(); if (this.blob) URL.revokeObjectURL(this.blob); this.blob = null; this.item = null; this.base = 0; this.long = 0; this.live = false; this.remake = null; this.measured = false; this.avg = 0; this.nudge = 1; if (this.src) { this.bass(0, .01); this.gain(0); } }
   }
 
   function build() {

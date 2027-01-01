@@ -131,6 +131,7 @@ func run(args []string) error {
 		return err
 	}
 	web.Local = os.Getenv("EDX_PLAYER_TEST") != ""
+	web.StandIn = os.Getenv("EDX_PLAYER_TEST_FREE")
 	s := web.New(st, dir, web.Info{Version: version, Key: where})
 	defer s.Close()
 	s.Open = open

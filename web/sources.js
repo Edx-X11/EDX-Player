@@ -5,7 +5,7 @@
 const ODD = /\.(avi|wmv|flv|mpe?g|m?2?ts|vob|3gp|divx|rmv?b?|asf|wma|aiff?|ape|wv|mka|ac3|dts|amr|mpc|tta)$/i, MOVIE = /\.(mp4|m4v|webm|mov|ogv|mkv|avi|wmv|flv|mpe?g|m?2?ts|vob|3gp|divx|rmv?b|asf)$/i, SOUND = /\.(mp3|m4[ab]|aac|flac|og[ag]|opus|wav|weba|wma|aiff?|ape|wv|mka|ac3|dts|amr|mpc|tta)$/i;
 const Sources = (() => {
   const YT = /^(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/i, base = p => p.split(/[\\/]/).pop();
-  const NAMES = { file: 'This computer', blob: 'Dropped in', web: 'Web', radio: 'Radio', youtube: 'YouTube', soundcloud: 'SoundCloud', spotify: 'Spotify', torrent: 'Torrent', page: 'yt-dlp' };
+  const NAMES = { file: 'This computer', blob: 'Dropped in', web: 'Web', radio: 'Radio', youtube: 'YouTube', soundcloud: 'SoundCloud', spotify: 'Spotify', torrent: 'Torrent', page: 'yt-dlp', song: 'Came with the player' };
   const item = (kind, src, more = {}) => ({ id: uid(), kind, src, title: '', artist: '', ...more });
   const key = i => i.kind + ':' + i.src;
 
@@ -44,15 +44,27 @@ const Sources = (() => {
     d.clear(); d.item = i; const stay = () => { if (d.item !== i) throw Object.assign(new Error('replaced'), { gone: true }); }; d.live = !!i.live;
     if (i.kind === 'youtube') { d.ext = YouTube(d, i, at || i.from || 0); return; } if (i.kind === 'soundcloud') { d.ext = SoundCloud(d, i, at); return; } if (i.kind === 'spotify') { d.ext = await Spotify.deck(d, i, at); stay(); return; }
     let url, odd = i.odd || ODD.test(i.name || i.src), q = '';
-    if (i.kind === 'file') { url = Host.file(i.src); q = 'p=' + encodeURIComponent(i.src); } else if (i.kind === 'blob') { const f = held.get(i.src) || await Shelf.get('files', i.src); stay(); if (!f) throw new Error(`"${i.title}" was only here for that visit. Drop it in again.`); held.set(i.src, f); url = d.blob = URL.createObjectURL(f); } else if (i.kind === 'torrent') { url = i.src.replace(/^\//, ''); q = 'u=' + encodeURIComponent(i.src); }
+    if (i.kind === 'song') url = i.src; else if (i.kind === 'file') { url = Host.file(i.src); q = 'p=' + encodeURIComponent(i.src); } else if (i.kind === 'blob') { const f = held.get(i.src) || await Shelf.get('files', i.src); stay(); if (!f) throw new Error(`"${i.title}" was only here for that visit. Drop it in again.`); held.set(i.src, f); url = d.blob = URL.createObjectURL(f); } else if (i.kind === 'torrent') { url = i.src.replace(/^\//, ''); q = 'u=' + encodeURIComponent(i.src); }
     else if (i.kind === 'page') { const r = await Host.call('resolve', { url: i.src }); stay(); if (r.title) i.title = r.title; i.artist ||= r.artist || ''; i.art ||= r.art; i.video = r.video; i.live = d.live = r.live; url = Host.via(r.url); q = 'u=' + encodeURIComponent(r.url); tellAll('named', i); } else { url = Host.via(i.src); q = 'u=' + encodeURIComponent(i.src); if (!Host.on) { d.ext = Plain(d, i, at); return; } }
     const turn = async why => { if (!Host.on || i.kind === 'blob' || d.remake) throw new Error(why || 'This browser can\'t play that kind of file.'); const p = await Host.call('probe', i.kind === 'file' ? { path: i.src } : { url: decodeURIComponent(q.slice(2)) }); stay(); d.long = p.duration || 0; if (!p.duration) d.live = true; i.dur ||= p.duration; i.inner = p.subs; i.video = p.video; const mp4 = d.el.canPlayType('video/mp4; codecs="avc1.64001f,mp4a.40.2"'); d.remake = t => { const go = !d.el.paused || d.starting; d.base = d.live ? 0 : t; d.el.src = `convert?${q}&t=${d.base}${mp4 ? '' : '&f=webm'}`; d.apply(); if (go) d.el.play().catch(() => {}); }; d.remake(at); tellAll('named', i); };
     if (odd) await turn(); else {
-      d.el.src = url; d.apply(); if (at && !d.live) d.el.currentTime = at;
-      await new Promise((ok, no) => { const el = d.el, off = () => { clearTimeout(t); el.removeEventListener('loadedmetadata', good); el.removeEventListener('error', bad); }, good = () => { off(); ok(); }, bad = async () => { off(); if (d.item !== i) return ok(); try { const why = i.kind === 'file' || i.kind === 'torrent' ? null : await reason(url); await turn(why); ok(); } catch (e) { no(e); } }, t = setTimeout(good, 30000); el.addEventListener('loadedmetadata', good); el.addEventListener('error', bad); }); stay();
-      if (!Number.isFinite(d.el.duration) && !d.long) { if (i.kind !== 'file' && i.kind !== 'blob') d.live = true; } else if (d.el.duration) { i.dur = d.el.duration; i.live = d.live = false; } if (d.el.videoWidth) i.video = true;
+      if (i.kind !== 'radio' || !await feed(d, url)) { stay(); d.el.src = url; } d.apply(); if (at && !d.live) d.el.currentTime = at;
+      await new Promise((ok, no) => { const el = d.el, off = () => { clearTimeout(t); el.removeEventListener('loadedmetadata', good); el.removeEventListener('error', bad); }, good = () => { off(); ok(); }, bad = async () => { off(); if (d.item !== i) return ok(); try { const why = ['file', 'torrent', 'song'].includes(i.kind) ? null : await reason(url); await turn(why); ok(); } catch (e) { no(e); } }, t = setTimeout(good, 30000); el.addEventListener('loadedmetadata', good); el.addEventListener('error', bad); }); stay();
+      if (!Number.isFinite(d.el.duration) && !d.long) { if (!['file', 'blob', 'song'].includes(i.kind)) d.live = true; } else if (d.el.duration) { i.dur = d.el.duration; i.live = d.live = false; } if (d.el.videoWidth) i.video = true;
     }
     d.gain(i.gain || 0); d.measured = i.gain != null; if (!i.live) study(i, odd && i.kind === 'file' ? `convert?${q}${d.el.canPlayType('video/mp4; codecs="mp4a.40.2"') ? '' : '&f=webm'}` : url).then(s => { if (s) { i.bpm ||= s.bpm; i.dur ||= s.dur; } if (s && d.item === i) { tellAll('named', i); d.gain(s.gain); d.measured = true; } });
+  }
+  /** Live MP3 and AAC, handed to the player as they arrive. Left to fetch it itself, Chromium waits for 256 KB before the first
+      sound, which is 16 seconds of an ordinary station. Says false when it isn't that kind of stream. */
+  async function feed(d, url) {
+    if (!globalThis.MediaSource) return false; const stop = d.feed = new AbortController(); let r; try { r = await fetch(url, { signal: stop.signal }); } catch { return false; }
+    const type = { 'audio/mpeg': 'audio/mpeg', 'audio/mp3': 'audio/mpeg', 'audio/aac': 'audio/aac' }[(r.headers.get('content-type') || '').split(';')[0]]; if (d.feed !== stop || !r.ok || !type || r.headers.get('content-length') || !MediaSource.isTypeSupported(type)) { stop.abort(); return false; }
+    const m = new MediaSource(), el = d.el; m.addEventListener('sourceopen', async () => {
+      try {
+        const b = m.addSourceBuffer(type), rd = r.body.getReader(), did = () => new Promise(k => b.addEventListener('updateend', k, { once: true }));
+        for (;;) { const x = await rd.read(); if (x.done || stop.signal.aborted) break; for (;;) try { const w = did(); b.appendBuffer(x.value); await w; break; } catch (e) { if (e.name !== 'QuotaExceededError' || stop.signal.aborted) throw e; await wait(1000); } if (b.buffered.length && el.currentTime - b.buffered.start(0) > 120) { const w = did(); b.remove(0, el.currentTime - 30); await w; } }
+      } catch {} if (!stop.signal.aborted && m.readyState === 'open') try { m.endOfStream('network'); } catch {} /* a station never ends, so the deck tries it again */
+    }, { once: true }); el.src = d.blob = URL.createObjectURL(m); return true;
   }
   const reason = async u => { try { const c = new AbortController(), r = await fetch(u, { signal: c.signal }), t = r.ok ? '' : (await r.text()).slice(0, 200).trim(); c.abort(); return t || null; } catch { return null; } };
 
@@ -60,7 +72,7 @@ const Sources = (() => {
   const studied = new Map(); let line = Promise.resolve();
   function study(i, url) {
     const k = key(i); if (studied.has(k)) return studied.get(k); if (i.kind === 'torrent' || i.kind === 'page' || i.kind === 'radio' || (i.dur || 0) > 1500) return Promise.resolve(null);
-    const p = (async () => { const kept = await Shelf.get('waves', k); if (kept) return kept; if (i.kind === 'file' && ODD.test(i.src) && !url) return null; if (i.video && (i.size || 0) > 220e6) return null; url ||= i.kind === 'file' ? Host.file(i.src) : i.kind === 'web' && Host.on ? Host.via(i.src) : null; let r = null; await (line = line.then(async () => { try { const b = i.kind === 'blob' ? await held.get(i.src)?.arrayBuffer() : url && await (await fetch(url)).arrayBuffer(); if (b && b.byteLength < 220e6) { r = await Sound.study(b); Shelf.put('waves', k, r); } } catch (e) { console.warn('no waveform', e.message); } })); return r; })().then(r => { if (r) { if (r.bpm && !i.bpm) i.bpm = r.bpm; i.dur ||= r.dur; } else studied.delete(k); tellAll('studied', { item: i, wave: r }); return r; }); studied.set(k, p); return p;
+    const p = (async () => { const kept = await Shelf.get('waves', k); if (kept) return kept; if (i.kind === 'file' && ODD.test(i.src) && !url) return null; if (i.video && (i.size || 0) > 220e6) return null; url ||= i.kind === 'song' ? i.src : i.kind === 'file' ? Host.file(i.src) : i.kind === 'web' && Host.on ? Host.via(i.src) : null; let r = null; await (line = line.then(async () => { try { const b = i.kind === 'blob' ? await held.get(i.src)?.arrayBuffer() : url && await (await fetch(url)).arrayBuffer(); if (b && b.byteLength < 220e6) { r = await Sound.study(b); Shelf.put('waves', k, r); } } catch (e) { console.warn('no waveform', e.message); } })); return r; })().then(r => { if (r) { if (r.bpm && !i.bpm) i.bpm = r.bpm; i.dur ||= r.dur; } else studied.delete(k); tellAll('studied', { item: i, wave: r }); return r; }); studied.set(k, p); return p;
   }
 
   // ---- players that belong to somebody else

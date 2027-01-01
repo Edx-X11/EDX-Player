@@ -14,6 +14,8 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -89,7 +91,7 @@ func main() {
 		fmt.Fprintf(w, "d8:intervali60e5:peers6:%se", []byte{127, 0, 0, 1, byte(p >> 8), byte(p)})
 	})
 	http.HandleFunc("/ws", meet)
-	panic(http.ListenAndServe("127.0.0.1:"+port, nil))
+	panic(http.ListenAndServe("127.0.0.1:"+port, free(song)))
 }
 
 func station(c net.Conn, song []byte) {
@@ -115,6 +117,55 @@ func station(c net.Conn, song []byte) {
 			time.Sleep(300 * time.Millisecond)
 		}
 	}
+}
+
+// free stands in for the free music libraries. The player says which one it meant.
+func free(song []byte) http.Handler {
+	by := "http://creativecommons.org/licenses/by-nc/4.0/"
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		say := func(v any) { w.Header().Set("Content-Type", "application/json"); json.NewEncoder(w).Encode(v) }
+		p := r.URL.Path
+		switch h := r.Header.Get("X-For"); {
+		case h == "":
+			http.DefaultServeMux.ServeHTTP(w, r)
+		case h == "archive.org" && p == "/advancedsearch.php":
+			if strings.Contains(r.URL.Query().Get("q"), "nowhere") {
+				http.Error(w, "busy", 503)
+				return
+			}
+			say(map[string]any{"response": map[string]any{"numFound": 3, "docs": []any{
+				map[string]any{"identifier": "loch001", "title": "Loch Songs", "creator": "The Free Folk", "licenseurl": by, "year": "2009"},
+				map[string]any{"identifier": "shut001", "title": "All rights kept", "creator": "Nobody"}}}})
+		case h == "archive.org" && p == "/metadata/loch001":
+			f := func(n, t, form, src string) map[string]any {
+				return map[string]any{"name": n, "title": t, "format": form, "source": src, "size": strconv.Itoa(len(song)), "length": "40.1", "artist": "The Free Folk", "album": "Loch Songs"}
+			}
+			small := f("01 Bonnie_64kb.mp3", "Bonnie Loch", "64Kbps MP3", "derivative")
+			small["original"] = "01 Bonnie.mp3"
+			say(map[string]any{"files": []any{f("01 Bonnie.mp3", "Bonnie Loch", "VBR MP3", "original"), small, f("02 Astray.mp3", "Loch Astray", "VBR MP3", "original"), f("03 Page.mp3", "Loch Page", "VBR MP3", "original"), f("04 Slow.mp3", "Loch Slow", "VBR MP3", "original"), map[string]any{"name": "cover.jpg", "format": "JPEG"}}})
+		case h == "api.openverse.org":
+			say(map[string]any{"page_count": 1, "results": []any{map[string]any{"title": "Loch <b>Commons</b>", "creator": "Somebody Kind", "url": "https://upload.wikimedia.org/a/b/song.mp3", "license_url": "https://creativecommons.org/publicdomain/zero/1.0/", "duration": 40000, "source": "wikimedia_audio", "foreign_landing_url": "https://commons.wikimedia.org/x"}}})
+		case strings.Contains(p, "Astray"):
+			http.Redirect(w, r, "https://example.com/song.mp3", 302)
+		case strings.Contains(p, "Page"):
+			w.Header().Set("Content-Type", "audio/mpeg")
+			fmt.Fprint(w, "<!doctype html><p>This has moved")
+		case strings.Contains(p, "Bonnie") && h == "archive.org":
+			http.Redirect(w, r, "https://ia800.us.archive.org/1/items/loch001/01%20Bonnie.mp3", 302)
+		default:
+			w.Header().Set("Content-Type", "audio/mpeg")
+			w.Header().Set("Content-Length", strconv.Itoa(len(song)))
+			for o := 0; o < len(song); o += 16 << 10 {
+				if _, err := w.Write(song[o:min(len(song), o+16<<10)]); err != nil {
+					return
+				}
+				w.(http.Flusher).Flush()
+				if strings.Contains(p, "Slow") {
+					time.Sleep(150 * time.Millisecond)
+				}
+			}
+		}
+	})
 }
 
 var seeder *torrent.Client

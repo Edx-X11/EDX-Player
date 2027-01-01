@@ -86,7 +86,11 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 		if g := r.Header.Get("Range"); g != "" {
 			q.Header.Set("Range", g)
 		}
-		a, err := far.Do(q)
+		c := far
+		if StandIn != "" && among(q.URL, keepers) {
+			c = &http.Client{Transport: instead{}}
+		}
+		a, err := c.Do(q)
 		if err != nil {
 			http.Error(w, "That address didn't answer.", http.StatusBadGateway)
 			return

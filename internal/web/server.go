@@ -301,6 +301,13 @@ func (s *Server) do(ctx context.Context, name string, body io.Reader) (any, erro
 		return ok, s.vrchat.say(q.Key, q.Text)
 	case "vrchat-feel":
 		return ok, s.vrchat.feel(q.Key, q.Flag, q.Feel)
+	case "free-look":
+		return s.freeLook(ctx, q.URL)
+	case "free-get":
+		return ok, s.freeGet(q.Key, q.URL, q.Form)
+	case "free-stop":
+		s.freeStop(q.Key)
+		return ok, nil
 	case "lastfm":
 		return lastfm(ctx, q.Form)
 	}

@@ -7,11 +7,13 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Edx-X11/EDX-Player/internal/store"
 )
@@ -175,5 +177,23 @@ func TestVRChat(t *testing.T) {
 	v.last = time.Time{}
 	if v.say("127.0.0.1:47999", "x") != nil || v.say("127.0.0.1:47999", "y") == nil {
 		t.Error("messages should be spaced out")
+	}
+}
+
+func TestFreeMusic(t *testing.T) {
+	for u, want := range map[string]bool{"https://archive.org/download/a/b.mp3": true, "https://ia800.us.archive.org/x.mp3": true, "https://prod-1.storage.jamendo.com/?trackid=1": true, "https://upload.wikimedia.org/a.ogg": true,
+		"http://archive.org/a.mp3": false, "https://archive.org.example.com/a.mp3": false, "https://notarchive.org/a.mp3": false, "https://archive.org@example.com/a.mp3": false, "https://archive.org:8443/a.mp3": false, "https://x.upload.wikimedia.org/a": false, "file:///etc/passwd": false, "https://127.0.0.1/a.mp3": false} {
+		x, err := url.Parse(u)
+		if got := err == nil && among(x, keepers); got != want {
+			t.Errorf("%s: %v", u, got)
+		}
+	}
+	for in, want := range map[string]string{"AC/DC: \"Live\"?": "AC DC Live", "../../.bashrc": "bashrc", "CON": "Song CON", "  ": "Song", "Òran na Cloiche": "Òran na Cloiche", "a\x00b\nc": "a b c"} {
+		if got := plain(in); got != want {
+			t.Errorf("%q: %q", in, got)
+		}
+	}
+	if n := plain(strings.Repeat("é", 400)); len(n) > 150 || !utf8.ValidString(n) {
+		t.Error(len(n))
 	}
 }

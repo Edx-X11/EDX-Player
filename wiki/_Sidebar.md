@@ -1,6 +1,7 @@
 **[EDX Player](Home)**
 
 - [Getting started](Getting-Started)
+- [Free music](Free-Music)
 - [Spotify](Spotify)
 - [VRChat](VRChat)
 - [Mixing](Mixing)
