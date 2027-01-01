@@ -19,7 +19,7 @@ const Phone = (() => {
   function deck(d, i, at) { const me = x = Sources.shell(d); d.measured = true; if (i.dur && !i.live) me.duration = i.dur; send({ op: 'load', id: i.id, url: where(i), at: at || 0, live: !!i.live }); return Object.assign(me, { play() { send({ op: 'play' }); }, pause() { send({ op: 'pause' }); }, seek(s) { me.move(s); send({ op: 'seek', at: s }); }, volume(v) { send({ op: 'volume', v }); }, speed(r) { me.move(me.time); me.rate = r; send({ op: 'rate', r }); }, end() { if (x === me) { x = null; send({ op: 'end' }); } } }); }
   /** What the app says its player is doing. */
   function heard(m) {
-    if (!x || !Player.now) return; if (m.id !== Player.now.id) { if (m.moved) Player.adopt(m.id); else return; } if (m.dur > 0 && !m.live && x.duration !== m.dur) { x.duration = Player.now.dur = m.dur; x.say('durationchange'); } x.move(m.pos); if (m.error) { x.paused = true; x.error = m.error; return x.say('error'); } const p = !m.playing; if (p !== x.paused) { x.t0 = m.pos; x.paused = p; x.say(p ? 'pause' : 'play'); } if (m.ended) { x.paused = true; x.say('ended'); }
+    if (!x || !Player.now) return; if (m.id !== Player.now.id) { if (m.moved) Player.caught(m.id); else return; } if (m.dur > 0 && !m.live && x.duration !== m.dur) { x.duration = Player.now.dur = m.dur; x.say('durationchange'); } x.move(m.pos); if (m.error) { x.paused = true; x.error = m.error; return x.say('error'); } const p = !m.playing; if (p !== x.paused) { x.t0 = m.pos; x.paused = p; x.say(p ? 'pause' : 'play'); } if (m.ended) { x.paused = true; x.say('ended'); }
   }
   return {
     on, ios: !android, send, can, deck, heard,
