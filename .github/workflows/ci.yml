@@ -22,12 +22,29 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: pictures, path: shots, retention-days: 7 }
-  others:
-    strategy: { fail-fast: false, matrix: { os: [windows-latest, macos-latest] } }
+  desktops: # the real downloads, opened on the systems they're for
+    strategy: { fail-fast: false, matrix: { include: [{ os: windows-latest, t: windows-amd64 }, { os: windows-11-arm, t: windows-arm64 }, { os: macos-15, t: darwin-arm64 }, { os: macos-15-intel, t: darwin-amd64 }] } }
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: { go-version: stable }
-      - run: go test ./... && go build ./cmd/edx-player
-        shell: bash
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: go test ./...
+      - run: command -v zip >/dev/null || { mkdir -p "$RUNNER_TEMP/b"; printf '#!/bin/sh\nshift; o=$1; shift; 7z a -bso0 -tzip "$o" "$@"\n' > "$RUNNER_TEMP/b/zip"; chmod +x "$RUNNER_TEMP/b/zip"; echo "$RUNNER_TEMP/b" >> "$GITHUB_PATH"; }
+      - run: tools/build.sh ${{ matrix.t }} && ls -l dist && mkdir -p try && cd try && { unzip -q ../dist/*.zip || 7z x ../dist/*.zip >/dev/null; } && ls
+      - if: runner.os == 'macOS'
+        run: |
+          codesign --verify --deep --strict --verbose=2 "try/EDX Player.app"; plutil -lint "try/EDX Player.app/Contents/Info.plist"; xattr -w com.apple.quarantine "0081;00000000;Safari;" "try/EDX Player.app"; spctl --assess --verbose=4 "try/EDX Player.app" 2>&1 | tee /tmp/gate || true
+          ! grep -qi "damaged\|invalid\|modified" /tmp/gate; xattr -dr com.apple.quarantine "try/EDX Player.app"; python3 -m pip install -q playwright && python3 -m playwright install webkit
+      - if: runner.os == 'Windows'
+        run: python -m pip install -q playwright
+      - run: if [ "$RUNNER_OS" = macOS ]; then python3 -u tests/desktop.py "try/EDX Player.app/Contents/MacOS/edx-player"; else PYTHONUTF8=1 python -u tests/desktop.py "try/EDX Player.exe"; fi
+      - if: always()
+        run: python -m pip install -q pillow || python3 -m pip install -q pillow; [ "${{ github.ref_name }}" != main ] && sh tests/look.sh || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'pictures-${{ matrix.t }}', path: shots, retention-days: 7 }
