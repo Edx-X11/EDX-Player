@@ -16,7 +16,8 @@ const Host = {
 /** Saved things, in the program's encrypted folder or this browser. */
 const Store = {
   async load(k, or) { try { const v = Host.on ? await Host.call('load', { key: k }) : JSON.parse(localStorage.getItem('edxp.' + k)); return v ?? or; } catch { return or; } },
-  save(k, v) { if (Host.on) return Host.call('save', { key: k, value: v }).catch(oops); try { localStorage.setItem('edxp.' + k, JSON.stringify(v)); } catch { toast('This browser has no room left to save that.'); } },
+  going: new Set(), async settled() { while (this.going.size) await Promise.all(this.going); },
+  save(k, v) { if (Host.on) { const p = Host.call('save', { key: k, value: v }).catch(oops).finally(() => this.going.delete(p)); this.going.add(p); return p; } try { localStorage.setItem('edxp.' + k, JSON.stringify(v)); } catch { toast('This browser has no room left to save that.'); } },
 };
 /** Bigger things that can be made again: waveforms, covers, and files dropped in on the web version. */
 const Shelf = {

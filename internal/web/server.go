@@ -62,13 +62,15 @@ type Server struct {
 	vrchat  vrchat
 	bins    map[string]string
 	running chan bool
+	putMu   sync.Mutex
+	puts    map[string]*coming
 }
 
 func New(st *store.Store, dir string, info Info) *Server {
 	b := make([]byte, 24)
 	rand.Read(b)
 	info.Platform, info.Arch = runtime.GOOS, runtime.GOARCH
-	s := &Server{S: st, Info: info, Dir: dir, Token: hex.EncodeToString(b), pages: map[*ws.Conn]bool{}, single: map[string]bool{}, left: time.Now(), discord: &discord{}, running: make(chan bool, 3)}
+	s := &Server{S: st, Info: info, Dir: dir, Token: hex.EncodeToString(b), pages: map[*ws.Conn]bool{}, single: map[string]bool{}, left: time.Now(), discord: &discord{}, running: make(chan bool, 3), puts: map[string]*coming{}}
 	s.bins = map[string]string{"ffmpeg": find("ffmpeg"), "ffprobe": find("ffprobe"), "yt-dlp": find("yt-dlp"), "deno": find("deno")}
 	s.Info.FFmpeg, s.Info.YtDlp = s.bins["ffmpeg"] != "" && s.bins["ffprobe"] != "", s.bins["yt-dlp"] != ""
 	if b, err := st.Read("roots"); err == nil {
@@ -114,6 +116,11 @@ func (s *Server) Address() string { return s.host }
 func (s *Server) URL() string     { return "http://" + s.host + "/?k=" + s.Token }
 
 func (s *Server) Close() {
+	s.putMu.Lock()
+	for k := range s.puts {
+		s.putOff(k)
+	}
+	s.putMu.Unlock()
 	s.discord.close()
 	s.mu.Lock()
 	c := s.swarm
@@ -228,6 +235,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.convert(w, r)
 	case strings.HasPrefix(p, "/torrent/") && get:
 		s.piece(w, r)
+	case p == "/put" && r.Method == "POST":
+		s.put(w, r)
 	case strings.HasPrefix(p, "/api/"):
 		if r.Method != "POST" || r.Header.Get("Content-Type") != "application/json" {
 			http.Error(w, "No.", http.StatusMethodNotAllowed)
@@ -344,6 +353,8 @@ func (s *Server) do(ctx context.Context, name string, body io.Reader) (any, erro
 		return ok, s.freeGet(q.Key, q.URL, q.Form)
 	case "keep":
 		return ok, s.save(q.Key, q.URL, q.Text, q.Form)
+	case "put-end":
+		return s.putEnd(q.Key, q.Form)
 	case "free-stop":
 		s.freeStop(q.Key)
 		return ok, nil

@@ -213,3 +213,52 @@ func TestFeeds(t *testing.T) {
 		t.Error("took a web page for a feed")
 	}
 }
+
+func TestSongsSentHere(t *testing.T) {
+	s, _ := open(t)
+	to := t.TempDir()
+	t.Setenv("EDX_PLAYER_DOWNLOADS", to)
+	send := func(k, at, body string, h ...string) int {
+		q, _ := http.NewRequest("POST", "http://"+s.host+"/put?k="+k+"&at="+at, strings.NewReader(body))
+		q.Header.Set("Authorization", "Bearer "+s.Token)
+		q.Header.Set("Content-Type", "application/octet-stream")
+		for i := 0; i+1 < len(h); i += 2 {
+			q.Header.Set(h[i], h[i+1])
+		}
+		a, err := http.DefaultTransport.RoundTrip(q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.Body.Close()
+		return a.StatusCode
+	}
+	if c := send("aaaaaaaa", "0", "x", "Origin", "https://x.example"); c != 403 {
+		t.Error("another site could send a song:", c)
+	}
+	if send("../../aaaa", "0", "x") != 400 || send("aaaaaaaa", "5", "x") != 409 {
+		t.Error("a bad name or a piece from the middle was taken")
+	}
+	if send("aaaaaaaa", "0", "one") != 204 || send("aaaaaaaa", "3", "two") != 204 || send("aaaaaaaa", "3", "two") != 409 {
+		t.Error("pieces aren't kept in order")
+	}
+	if _, err := s.putEnd("aaaaaaaa", map[string]string{"name": "../../../A song.mp3", "size": "6"}); err != nil {
+		t.Error(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(to, "A song.mp3")); string(b) != "onetwo" {
+		l, _ := os.ReadDir(to)
+		t.Errorf("got %q among %v", b, l)
+	}
+	send("bbbbbbbb", "0", "half")
+	if _, err := s.putEnd("bbbbbbbb", map[string]string{"name": "B.mp3", "size": "9"}); err == nil {
+		t.Error("half a song was kept")
+	}
+	send("cccccccc", "0", "x")
+	if _, err := s.putEnd("cccccccc", map[string]string{"name": "run.exe", "size": "1"}); err == nil {
+		t.Error("something that isn't a song was kept")
+	}
+	send("dddddddd", "0", "x")
+	s.Close()
+	if l, _ := os.ReadDir(to); len(l) != 1 {
+		t.Error("left behind:", l)
+	}
+}

@@ -29,8 +29,8 @@ targets:
         UIBackgroundModes: [audio]
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
-        CFBundleURLTypes: [{ CFBundleURLName: Magnet link, CFBundleTypeRole: Viewer, CFBundleURLSchemes: [magnet] }]
+        CFBundleURLTypes: [{ CFBundleURLName: Magnet link, CFBundleTypeRole: Viewer, CFBundleURLSchemes: [magnet] }, { CFBundleURLName: Sent from another device, CFBundleTypeRole: Viewer, CFBundleURLSchemes: [edxplayer] }]
         CFBundleDocumentTypes: [{ CFBundleTypeName: Music and video, LSHandlerRank: Alternate, LSItemContentTypes: [public.audio, public.movie] }]
-        NSLocalNetworkUsageDescription: To show what you are playing in VRChat on another device.
+        NSLocalNetworkUsageDescription: To show what you are playing in VRChat on another device, and to take songs and settings from your computer.
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true, NSAllowsArbitraryLoadsInWebContent: true }
         ITSAppUsesNonExemptEncryption: false

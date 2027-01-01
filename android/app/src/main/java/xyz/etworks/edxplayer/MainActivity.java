@@ -180,7 +180,7 @@ public final class MainActivity extends Activity {
             if (Intent.ACTION_SEND.equals(i.getAction()) && i.getStringExtra(Intent.EXTRA_TEXT) != null) {
                 java.util.regex.Matcher m = java.util.regex.Pattern.compile("(https?://|magnet:)\\S+").matcher(i.getStringExtra(Intent.EXTRA_TEXT)); // some apps put words around it
                 if (m.find()) Core.play(m.group()); else say("There's no link in that.");
-            } else if (i.getData() != null && "magnet".equals(i.getScheme())) Core.play(i.getDataString());
+            } else if (i.getData() != null && ("magnet".equals(i.getScheme()) || "edxplayer".equals(i.getScheme()))) Core.play(i.getDataString());
             else if (i.getData() != null && "content".equals(i.getScheme())) Core.play(copy(i.getData()));
         } catch (Exception e) { say("That couldn't be opened: " + e.getMessage()); }
         setIntent(new Intent(this, MainActivity.class));

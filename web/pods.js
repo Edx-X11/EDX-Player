@@ -5,7 +5,7 @@
 const Places = (() => {
   let all = {}; const key = i => Sources.key(i), long = i => i && !i.live && i.kind !== 'radio' && (i.pod || (i.dur || 0) > 1200), save = saving(() => { const l = Object.entries(all); if (l.length > 1500) all = Object.fromEntries(l.sort((a, b) => b[1].at - a[1].at).slice(0, 1200)); Store.save('places', all); }, 2000);
   setInterval(() => { const i = Player.now, d = Player.deck; if (!long(i) || d.paused || d.live) return; const t = d.time, n = d.duration; if (!(t > 15)) return; const end = Number.isFinite(n) && n > 30 && t > n - clamp(n * .03, 8, 60), was = all[key(i)]; all[key(i)] = { t: end ? 0 : Math.floor(t), at: Date.now(), ...(end || was?.done ? { done: true } : {}) }; save(); if (end && !was?.done) tellAll('library'); }, 1000);
-  return { async load() { all = await Store.load('places', {}); }, of: i => all[key(i)] || null, at: i => Settings.v.places && long(i) && all[key(i)]?.t > 20 ? all[key(i)].t : 0, done(i, v) { const k = key(i); if (v) all[k] = { t: 0, at: Date.now(), done: true }; else delete all[k]; save(); tellAll('library'); } };
+  return { async load() { all = await Store.load('places', {}); }, get all() { return all; }, merge(o) { for (const [k, v] of Object.entries(o)) if (v && v.t >= 0 && v.at > (all[k]?.at || 0)) all[k] = { t: Math.floor(v.t), at: v.at, ...(v.done === true ? { done: true } : {}) }; save(); }, of: i => all[key(i)] || null, at: i => Settings.v.places && long(i) && all[key(i)]?.t > 20 ? all[key(i)].t : 0, done(i, v) { const k = key(i); if (v) all[k] = { t: 0, at: Date.now(), done: true }; else delete all[k]; save(); tellAll('library'); } };
 })();
 
 const Pods = (() => {
@@ -26,5 +26,5 @@ const Pods = (() => {
   const refresh = force => looking ||= (async () => { for (const k of shows.filter(s => force || !(Date.now() - s.looked < 36e5))) await freshen(k); })().finally(() => { looking = null; });
   /** What came out since you followed each show, or its newest if nothing has, leaving out what you've heard. */
   const fresh = () => shows.flatMap(s => { const l = (s.latest || []).filter(e => !Places.of(e)?.done), n = l.filter(e => e.day > s.since); return (n.length ? n : l.slice(0, 1)).map(e => ({ ...e, id: uid() })); }).sort((a, b) => b.day - a.day).slice(0, 60);
-  return { async load() { shows = await Store.load('pods', []); }, find, episodes, feed, has, star, refresh, fresh, get shows() { return shows; } };
+  return { async load() { shows = await Store.load('pods', []); }, keep(s) { shows.push({ ...s, latest: [] }); save(); }, find, episodes, feed, has, star, refresh, fresh, get shows() { return shows; } };
 })();
