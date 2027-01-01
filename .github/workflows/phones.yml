@@ -42,7 +42,8 @@ jobs:
           yes | sdkmanager --licenses >/dev/null 2>&1 || true; sdkmanager "$I" emulator platform-tools >/dev/null; echo no | avdmanager create avd -n try -k "$I" -d pixel_5 --force
           emulator -avd try -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 >/tmp/emu.log 2>&1 &
           timeout 400 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done' || { cat /tmp/emu.log; exit 1; }; sleep 60
-          timeout 1200 python3 -u tests/android.py p/app-debug.apk web/songs/kettle.mp3
+          timeout 1200 python3 -u tests/android.py p/app-debug.apk web/songs/kettle.mp3 ${{ matrix.api == 30 && 'old' || '' }}
+      - { if: "always() && github.ref_name == 'phones'", run: 'pip install --break-system-packages pillow >/dev/null 2>&1; sh tests/look.sh' }
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'pictures-android-${{ matrix.api }}', path: shots, retention-days: 7 }
@@ -71,6 +72,7 @@ jobs:
           assert r['start'] == [True, 3, 'ios'], 'it starts'; assert r['playing'][0] > 2 and not r['playing'][1] and r['playing'][2] == 'audio', 'it plays'
           on = r['away'][2] and not r['away'][1] and (r['away'][0] - r['playing'][0]) % 100 > 15; print('ok   plays on behind other apps' if on else '::warning::The sound stopped behind another app on the simulator')
           P
+      - { if: "always() && github.ref_name == 'phones'", run: 'python3 -m pip install --break-system-packages pillow >/dev/null 2>&1; sh tests/look.sh' }
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: pictures-iphone, path: shots, retention-days: 7 }

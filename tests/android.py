@@ -30,6 +30,8 @@ class Page:
         return False
 async def main():
     adb('install', '-r', APK, t=300); adb('logcat', '-c'); adb('shell', 'pm', 'grant', ID, 'android.permission.POST_NOTIFICATIONS'); adb('push', SONG, '/sdcard/Music/Pushed.mp3'); adb('shell', 'am', 'start', '-W', '-n', ID + '/.MainActivity'); p = Page(); ev, until = p.ev, p.until
+    if len(sys.argv) > 3: # a phone whose web viewer was never updated
+        await asyncio.sleep(15); adb('shell', 'uiautomator', 'dump', '/sdcard/u.xml'); ok('an old phone is told what to do', 'web viewer is too old' in adb('exec-out', 'cat', '/sdcard/u.xml')); shot('old'); return
     if not ok_(await p.open(), 'it starts'): return
     ok('the page is ready', await until("typeof Main==='object'&&Main.ready", 60)); ok('knows it is on Android', await ev('[Host.info.platform,Phone.on,Phone.ios]') == ['android', True, False], await ev('[Host.info.platform,Phone.on]')); await asyncio.sleep(2); shot('start')
     await ev("Player.replace(Library.items.filter(i=>i.kind==='song'))"); ok('the songs in the box play', await until('Player.deck.time>2&&!Player.paused'), await ev('[Player.now?.title,Player.deck.time,Player.deck.el.error?.message]')); ok('through the equaliser', await until('Sound.look().level>.02'))
@@ -40,7 +42,7 @@ async def main():
     adb('shell', 'input', 'keyevent', '224'); adb('shell', 'wm', 'dismiss-keyguard'); adb('shell', 'am', 'start', '-W', '-n', ID + '/.MainActivity'); ok('comes back', await until('document.hidden===false', 10)); await ev('Player.toggle()')
     for q in ('READ_MEDIA_AUDIO', 'READ_MEDIA_VIDEO', 'READ_EXTERNAL_STORAGE', 'WRITE_EXTERNAL_STORAGE'): adb('shell', 'pm', 'grant', ID, 'android.permission.' + q)
     await ev('Library.folder()'); ok("finds the phone's own music", await until("Library.items.some(i=>/Pushed\\.mp3$/.test(i.src))", 30), await ev('[Host.roots,document.querySelector("#toasts").textContent]')); await ev("Player.add([{...Library.items.find(i=>/Pushed/.test(i.src))}],'now')"); ok('and plays it', await until("/Pushed/.test(Player.now?.src)&&Player.deck.time>1")); shot('music')
-    adb('shell', f"am start -n {ID}/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Look at this https://youtu.be/dQw4w9WgXcQ'"); ok('a shared link plays', await until("Player.now?.kind==='youtube'", 20), await ev('Player.now?.title')); await asyncio.sleep(8); shot('youtube'); print('     YouTube itself says', await ev('[Player.now?.title,Player.now?.artist,Player.deck.time,Player.deck.ext?.error]'))
+    await ev("window.YT=[];hear('deck',m=>m.e==='error'&&YT.push(m.deck.ext?.error))"); adb('shell', f"am start -n {ID}/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Look at this https://youtu.be/dQw4w9WgXcQ'"); ok('a shared link plays', await until("Player.now?.kind==='youtube'", 20), await ev('Player.now?.title')); await asyncio.sleep(8); shot('youtube'); print('     YouTube itself says', await ev('[Player.now?.title,Player.now?.artist,Player.deck.time,YT]'))
     adb('shell', 'input', 'keyevent', '4'); await asyncio.sleep(1); ok('Back goes to the library', await ev("Dock.shown('library')"))
     # the real internet, which may be having a bad day, so it's only reported
     await ev("tellAll('lookup','rain')"); await asyncio.sleep(14); print('     search found', await ev("[...document.querySelectorAll('.headrow b')].map(e=>e.textContent)")); shot('search')
