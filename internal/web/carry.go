@@ -87,7 +87,7 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 			q.Header.Set("Range", g)
 		}
 		c := far
-		if StandIn != "" && among(q.URL, keepers) {
+		if StandIn != "" && (among(q.URL, keepers) || among(q.URL, libraries) || strings.HasSuffix(q.URL.Host, ".apple.com")) {
 			c = &http.Client{Transport: instead{}}
 		}
 		a, err := c.Do(q)
@@ -460,6 +460,51 @@ func (s *Server) resolve(ctx context.Context, u string) (any, error) {
 		headers.Store(v.URL, v.Headers)
 	}
 	return map[string]any{"url": v.URL, "title": v.Title, "artist": v.Uploader, "art": v.Thumb, "duration": v.Duration, "live": v.Live, "video": v.VCodec != "none" && v.VCodec != ""}, nil
+}
+
+// search looks through YouTube or SoundCloud with yt-dlp, if the person turned it on. It only brings back names and
+// addresses: what's found plays in the site's own player.
+func (s *Server) search(ctx context.Context, where, text string) (any, error) {
+	p := map[string]string{"youtube": "ytsearch20:", "soundcloud": "scsearch20:"}[where]
+	if text = strings.TrimSpace(text); p == "" || text == "" || len(text) > 300 {
+		return nil, errors.New("there's nothing to look for")
+	}
+	if s.bins["yt-dlp"] == "" {
+		return nil, errors.New("yt-dlp isn't installed on this computer")
+	}
+	ctx, stop := context.WithTimeout(ctx, 60*time.Second)
+	defer stop()
+	c := exec.CommandContext(ctx, s.bins["yt-dlp"], "--ignore-config", "--no-warnings", "--flat-playlist", "-J", "--", p+text)
+	quiet(c)
+	b, err := c.Output()
+	var v struct {
+		Entries []struct {
+			ID       string  `json:"id"`
+			URL      string  `json:"url"`
+			Page     string  `json:"webpage_url"`
+			Title    string  `json:"title"`
+			Uploader string  `json:"uploader"`
+			Channel  string  `json:"channel"`
+			Duration float64 `json:"duration"`
+		} `json:"entries"`
+	}
+	if err != nil || json.Unmarshal(b, &v) != nil {
+		return nil, errors.New("yt-dlp couldn't search there just now")
+	}
+	out := []map[string]any{}
+	for _, e := range v.Entries {
+		u, by := e.Page, e.Uploader
+		if u == "" {
+			u = e.URL
+		}
+		if by == "" {
+			by = e.Channel
+		}
+		if e.Title != "" {
+			out = append(out, map[string]any{"id": e.ID, "url": u, "title": e.Title, "artist": by, "dur": e.Duration})
+		}
+	}
+	return out, nil
 }
 
 // engine starts BitTorrent the first time it's wanted, and not before.

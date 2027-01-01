@@ -23,10 +23,10 @@ const Free = (() => {
     const r = (await ask_('https://archive.org/advancedsearch.php?' + p)).response, l = (r?.docs || []).map(d => ({ ...d, lic: licence(one(d.licenseurl)) })).filter(d => d.lic && /^[\w.-]+$/.test(d.identifier)).slice(0, 12), out = []; let lost = 0;
     await Promise.all(Array.from({ length: 4 }, async () => { for (let d; (d = l.shift());) try { out.push(...songs(d, await ask_('https://archive.org/metadata/' + d.identifier), w)); } catch { lost++; } })); if (lost && !out.length) throw new Error('The Internet Archive is busy just now.'); return { list: out, more: r.numFound > page * 24 };
   }
-  function songs(d, m, w) {
+  function songs(d, m, w, most = 15) {
     const best = new Map(); for (const f of m.files || []) { if (!/mp3/i.test(f.format || '') || !/\.mp3$/i.test(f.name) || f.private) continue; const k = f.original || f.name, n = /vbr/i.test(f.format) ? 3 : f.source === 'original' ? 2 : 1; if (!best.has(k) || best.get(k).n < n) best.set(k, { f, n }); } for (const k of [...best.keys()]) { const o = best.get(k).f.original; if (o && o !== k && best.has(o)) best.delete(o); } const all = [...best.values()].map(x => x.f).filter((f, i, a) => a.findIndex(g => g.name === f.name) === i);
     const l = all.map(f => { const g = Tags.guess(Sources.base(f.name)), dur = secs(f.length), by = text(f.artist) || text(f.creator) || text(d.creator) || g.artist || ''; return item(`https://archive.org/download/${d.identifier}/${f.name.split('/').map(encodeURIComponent).join('/')}`, { title: neat(text(f.title) || g.title, by), artist: plain(by), album: neat(text(f.album) || text(d.title), by), track: parseInt(one(f.track)) || 0, genre: text(f.genre), year: +one(d.year) || 0, dur, size: +f.size || 0, kbps: dur ? Math.round(f.size * 8 / dur / 1000) : 0, art: 'https://archive.org/services/img/' + d.identifier, link: 'https://archive.org/details/' + d.identifier, licence: d.lic, by: 'Internet Archive' }); });
-    const near = l.filter(i => { const t = `${i.title} ${i.artist}`; return w.length && w.every(x => starts(t, x)); }); return near.length ? near : l.slice(0, 15);
+    const near = l.filter(i => { const t = `${i.title} ${i.artist}`; return w.length && w.every(x => starts(t, x)); }); return near.length ? near : l.slice(0, most);
   }
   /** Wikimedia Commons: recordings anyone may use, from Wikipedia's own store. */
   async function commons(w, kind, page) {
@@ -51,5 +51,5 @@ const Free = (() => {
   }); hear('host.down', () => { for (const j of jobs) if (['waiting', 'going'].includes(j.state)) { j.state = 'failed'; j.error = 'The program closed.'; } tellAll('free'); });
   const stop = j => Host.call('free-stop', { key: j.id }).catch(oops), clear = () => { for (let n = jobs.length; n--;) if (!['waiting', 'going'].includes(jobs[n].state)) jobs.splice(n, 1); tellAll('free'); };
   const has = i => jobs.find(j => j.item.src === i.src)?.state || (Library.items.some(x => x.free === i.src) ? 'done' : '');
-  return { KINDS, find, get, stop, clear, licence, has, jobs };
+  return { tools: { ask_, text, plain, words, songs }, KINDS, find, get, stop, clear, licence, has, jobs };
 })();

@@ -134,7 +134,7 @@ func (s *Server) Link(u string) {
 }
 
 // What the page may reach. Spotify's own script is the only one from elsewhere, and it's only loaded once Spotify is connected.
-const policy = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://sdk.scdn.co; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; media-src 'self' data: blob: https: http:; connect-src 'self' ws: wss: blob: https:; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://w.soundcloud.com https://sdk.scdn.co; manifest-src 'self'; worker-src 'self' blob:; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+const policy = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://sdk.scdn.co; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; media-src 'self' data: blob: https: http:; connect-src 'self' ws: wss: blob: https:; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://w.soundcloud.com https://player-widget.mixcloud.com https://sdk.scdn.co; manifest-src 'self'; worker-src 'self' blob:; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
 
 func (s *Server) cookie() string {
 	_, port, _ := strings.Cut(s.host, ":")
@@ -301,6 +301,8 @@ func (s *Server) do(ctx context.Context, name string, body io.Reader) (any, erro
 		return ok, s.vrchat.say(q.Key, q.Text)
 	case "vrchat-feel":
 		return ok, s.vrchat.feel(q.Key, q.Flag, q.Feel)
+	case "search":
+		return s.search(ctx, q.Key, q.Text)
 	case "free-look":
 		return s.freeLook(ctx, q.URL)
 	case "free-get":

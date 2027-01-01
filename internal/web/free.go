@@ -22,7 +22,7 @@ import (
 // Free music: songs their makers let everyone have. Searches and downloads only go to the places below, and a
 // redirect to anywhere else is refused.
 var (
-	libraries = []string{"archive.org", "commons.wikimedia.org"}
+	libraries = []string{"archive.org", "commons.wikimedia.org", "api.audius.co", "api.mixcloud.com", "itunes.apple.com"}
 	keepers   = []string{".archive.org", "upload.wikimedia.org"}
 	slots     = make(chan bool, 3) // three at a time
 	gets      sync.Map             // downloads under way: key -> cancel
@@ -63,7 +63,7 @@ func (instead) RoundTrip(r *http.Request) (*http.Response, error) {
 func (s *Server) fetch(ctx context.Context, u string, l []string) (*http.Response, error) {
 	x, err := url.Parse(u)
 	if err != nil || !among(x, l) {
-		return nil, errors.New("that isn't one of the free music libraries")
+		return nil, errors.New("that isn't a place EDX Player searches")
 	}
 	q, err := http.NewRequestWithContext(ctx, "GET", u, nil)
 	if err != nil {

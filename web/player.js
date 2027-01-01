@@ -34,7 +34,7 @@ const Player = (() => {
   const dropReady = () => { if (ready && !blend && ready.item !== list[nextOf()]) { ready = null; other().clear(); } };
 
   // ---- from one to the next
-  async function prepare(n) { const i = list[n], d = other(); if (!i || ready?.item === i || !mixes(i) || !mixes(now()) || i.kind === 'youtube' || i.kind === 'soundcloud') return; ready = { item: i, n }; try { d.speed(1); d.fade(0, .001); await Sources.mount(d, i, 0); if (ready?.item === i) ready.ok = true; } catch { if (ready?.item === i) { ready = null; d.clear(); } } }
+  async function prepare(n) { const i = list[n], d = other(); if (!i || ready?.item === i || !mixes(i) || !mixes(now()) || ['youtube', 'soundcloud', 'mixcloud'].includes(i.kind)) return; ready = { item: i, n }; try { d.speed(1); d.fade(0, .001); await Sources.mount(d, i, 0); if (ready?.item === i) ready.ok = true; } catch { if (ready?.item === i) { ready = null; d.clear(); } } }
   const fold = (a, b) => { let r = a / b; while (r > 1.42) r /= 2; while (r < .71) r *= 2; return r; };
   async function start(secs) {
     const a = deck(), b = other(), n = ready?.n; if (!ready?.ok || blend) return false; const A = a.item, B = b.item, sa = await Sources.study(A), sb = await Sources.study(B); if (blend || !ready?.ok || deck() !== a) return false; blend = { a, b, t0: 0, secs, n }; let lead = 0, go = 0; const ra = sa?.bpm && sb?.bpm ? fold(sa.bpm * a.rate, sb.bpm) : 0;

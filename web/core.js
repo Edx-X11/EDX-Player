@@ -34,7 +34,7 @@ const Settings = {
     lyricsFind: false, lyricsStyle: 'scroll', subSize: 100, subDelay: 0,
     ytdlp: false, torrentOk: false, torrentShare: true, discord: '', discordOn: false, lastfm: null, lbToken: '', scrobble: false,
     vrc: false, vrcTo: '', vrcText: '♪ {title}\n{artist}\n{bar} {time}/{length}', vrcPaused: false, vrcAvatar: false,
-    spotify: null, spotifyId: '', nick: '', resume: true, boxed: false, layout: null, layoutName: 'Listen', seen: false,
+    spotify: null, spotifyId: '', youtubeKey: '', nick: '', resume: true, boxed: false, layout: null, layoutName: 'Listen', seen: false,
   },
   async load() { const v = await Store.load('settings', {}); for (const k in this.v) if (v[k] !== undefined) this.v[k] = v[k]; },
   save: soon(() => Store.save('settings', Settings.v), 400),

@@ -129,6 +129,10 @@ func free(song []byte) http.Handler {
 		case h == "":
 			http.DefaultServeMux.ServeHTTP(w, r)
 		case h == "archive.org" && p == "/advancedsearch.php":
+			if strings.Contains(r.URL.Query().Get("q"), "etree") {
+				say(map[string]any{"response": map[string]any{"numFound": 1, "docs": []any{map[string]any{"identifier": "loch001", "title": "The Free Folk Live at The Barrowlands on 1999-12-31", "creator": "The Free Folk", "date": "1999-12-31T00:00:00Z"}}}})
+				return
+			}
 			if strings.Contains(r.URL.Query().Get("q"), "nowhere") {
 				http.Error(w, "busy", 503)
 				return
@@ -143,6 +147,16 @@ func free(song []byte) http.Handler {
 			small := f("01 Bonnie_64kb.mp3", "Bonnie Loch", "64Kbps MP3", "derivative")
 			small["original"] = "01 Bonnie.mp3"
 			say(map[string]any{"files": []any{f("01 Bonnie.mp3", "01 Bonnie Loch", "VBR MP3", "original"), small, f("02 Astray.mp3", "Loch Astray", "VBR MP3", "original"), f("03 Page.mp3", "Loch Page", "VBR MP3", "original"), f("04 Slow.mp3", "Loch Slow", "VBR MP3", "original"), map[string]any{"name": "cover.jpg", "format": "JPEG"}}})
+		case h == "api.audius.co" && p == "/v1/tracks/search":
+			say(map[string]any{"data": []any{map[string]any{"id": "Ab1", "title": "Whole Song", "duration": 40, "bpm": 120, "permalink": "/a/b", "user": map[string]any{"name": "Independent"}}, map[string]any{"id": "Ab2", "title": "Locked", "is_stream_gated": true}}})
+		case h == "itunes.apple.com":
+			say(map[string]any{"results": []any{map[string]any{"trackName": "Famous Song", "artistName": "Famous Band", "trackTimeMillis": 238000, "previewUrl": "https://audio-ssl.itunes.apple.com/x.m4a", "artworkUrl100": ""}}})
+		case h == "api.mixcloud.com":
+			if strings.Contains(r.URL.RawQuery, "loch") {
+				http.Error(w, "busy", 503)
+				return
+			}
+			say(map[string]any{"data": []any{map[string]any{"key": "/someone/a-long-mix/", "name": "A Long Mix", "audio_length": 3600, "user": map[string]any{"name": "Someone"}}}})
 		case h == "commons.wikimedia.org":
 			v := func(n string, d float64) map[string]any {
 				return map[string]any{"title": "File:" + n, "index": 1, "videoinfo": []any{map[string]any{"url": "https://upload.wikimedia.org/a/b/song.mp3?utm_source=x", "duration": d, "size": len(song), "descriptionurl": "https://commons.wikimedia.org/x",
