@@ -45,18 +45,17 @@ func TestLive(t *testing.T) {
 		t.Log(a.Request.URL.Hostname(), "answers; pages may ask:", a.Header.Get("Access-Control-Allow-Origin"))
 		return true
 	}
-	var m []struct {
-		Licence string `json:"license_url"`
-		Files   []struct {
-			URL string `json:"download_url"`
-		} `json:"files"`
-	}
-	if ask("https://ccmixter.org/api/query?f=json&limit=10&sort=rank&search=rain&search_type=all", &m) {
-		if len(m) == 0 || len(m[0].Files) == 0 || m[0].Licence == "" {
-			t.Errorf("ccMixter: %+v", m)
-		} else {
-			hear(strings.Replace(m[0].Files[0].URL, "http:", "https:", 1))
+	var m struct {
+		Response struct {
+			N    int `json:"numFound"`
+			Docs []struct{ Identifier, LicenseURL string }
 		}
+	}
+	if ask("https://archive.org/advancedsearch.php?output=json&rows=5&fl%5B%5D=identifier&fl%5B%5D=licenseurl&q="+url.QueryEscape("collection:freemusicarchive AND licenseurl:*creativecommons* AND mediatype:audio"), &m) {
+		if m.Response.N < 5000 || len(m.Response.Docs) == 0 || m.Response.Docs[0].LicenseURL == "" {
+			t.Errorf("Free Music Archive: %+v", m)
+		}
+		t.Log(m.Response.N, "albums")
 	}
 	var k []struct{ Title, URL, License, Length string }
 	if ask("https://incompetech.com/music/royalty-free/pieces.json", &k) {

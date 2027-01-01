@@ -11,6 +11,7 @@ Things that leave your computer, and when:
 | What you search for | Audius, Mixcloud, the Internet Archive, Wikimedia Commons, Apple and Radio Browser | When you press **Search** |
 | What you look for in Podcasts | Apple | When you search there |
 | That you follow a podcast | The site its feed is on | When you open it, and about once an hour while the Podcasts page is being used |
+| What you look for in Free music | The Internet Archive, Audius, Wikimedia Commons, and Jamendo once you add it | When you search there |
 | The same search | YouTube, SoundCloud and Spotify | Only once you add each |
 | What you look for in Free music | The Internet Archive and Wikimedia Commons | When you search there |
 | The song's name and artist | LRCLIB | When you press **Look on LRCLIB**, or turn on looking by itself |

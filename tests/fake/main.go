@@ -137,9 +137,15 @@ func free(song []byte) http.Handler {
 				http.Error(w, "busy", 503)
 				return
 			}
+			if strings.Contains(r.URL.Query().Get("q"), "freemusicarchive") {
+				say(map[string]any{"response": map[string]any{"numFound": 1, "docs": []any{map[string]any{"identifier": "fma001", "title": "Loch Album", "creator": "Archived", "licenseurl": "http://creativecommons.org/licenses/by-nc-sa/3.0/us/"}}}})
+				return
+			}
 			say(map[string]any{"response": map[string]any{"numFound": 3, "docs": []any{
 				map[string]any{"identifier": "loch001", "title": "Loch Songs", "creator": "The Free Folk", "licenseurl": by, "year": "2009"},
 				map[string]any{"identifier": "shut001", "title": "All rights kept", "creator": "Nobody"}}}})
+		case h == "archive.org" && p == "/metadata/fma001":
+			say(map[string]any{"files": []any{map[string]any{"name": "a.mp3", "title": "Loch Archived", "format": "VBR MP3", "source": "original", "size": strconv.Itoa(len(song)), "length": "40.1", "artist": "Archived"}}})
 		case h == "archive.org" && p == "/metadata/loch001":
 			f := func(n, t, form, src string) map[string]any {
 				return map[string]any{"name": n, "title": t, "format": form, "source": src, "size": strconv.Itoa(len(song)), "length": "40.1", "artist": "The Free Folk", "album": "Loch Songs"}
@@ -149,11 +155,6 @@ func free(song []byte) http.Handler {
 			say(map[string]any{"files": []any{f("01 Bonnie.mp3", "01 Bonnie Loch", "VBR MP3", "original"), small, f("02 Astray.mp3", "Loch Astray", "VBR MP3", "original"), f("03 Page.mp3", "Loch Page", "VBR MP3", "original"), f("04 Slow.mp3", "Loch Slow", "VBR MP3", "original"), map[string]any{"name": "cover.jpg", "format": "JPEG"}}})
 		case h == "api.audius.co" && strings.HasSuffix(p, "/download"):
 			http.Redirect(w, r, "https://node7.example/x/song.mp3", http.StatusFound)
-		case h == "ccmixter.org" && p == "/api/query":
-			u := func(n, l, tags string) map[string]any {
-				return map[string]any{"upload_name": n, "user_real_name": "Remixer", "license_url": l, "upload_tags": tags, "file_page_url": "https://ccmixter.org/files/r/1", "files": []any{map[string]any{"download_url": "https://ccmixter.org/content/r/song.mp3", "file_rawsize": len(song), "file_format_info": map[string]any{"ps": "0:40"}}}}
-			}
-			say([]any{u("Loch Remix", "http://creativecommons.org/licenses/by/3.0/", ",remix,"), u("Old Licence", "http://creativecommons.org/licenses/sampling+/1.0/", ",remix,"), u("Just a Voice", "http://creativecommons.org/licenses/by/3.0/", ",acappella,")})
 		case h == "incompetech.com" && strings.HasSuffix(p, "pieces.json"):
 			say([]any{map[string]any{"title": "Loch Piece", "length": "00:00:40", "feel": "Calming", "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Loch%20Piece.mp3", "license": "https://creativecommons.org/licenses/by/4.0/"}, map[string]any{"title": "Elsewhere", "length": "00:00:40", "url": "https://incompetech.com/e.mp3", "license": "https://creativecommons.org/licenses/by/4.0/"}})
 		case h == "api.jamendo.com":

@@ -4,6 +4,7 @@
 - [Searching](Searching)
 - [Phones](Phones)
 - [Podcasts](Podcasts)
+- [Saving from websites](Saving)
 - [Free music](Free-Music)
 - [Spotify](Spotify)
 - [VRChat](VRChat)

@@ -13,9 +13,13 @@ They're saved in your **Music** folder, in a folder called **EDX Player**, and a
 | Place | What's there |
 |---|---|
 | [Internet Archive](https://archive.org/details/netlabels), the netlabels | Small labels that give their releases away |
+| [Free Music Archive](https://archive.org/details/freemusicarchive), as the Internet Archive kept it | Nearly 9,000 albums of every kind |
+| [Audius](https://audius.co) | New songs, where the artist has turned downloading on |
+| [Incompetech](https://incompetech.com) | Kevin MacLeod's 1,400 pieces, heard in half the videos on the internet. In the apps only |
+| [Jamendo](https://www.jamendo.com) | The biggest of them. Press **Add Jamendo** and paste a client ID, which is free |
 | [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Audio_files_of_music) | Recordings anyone may use, from the people behind Wikipedia |
 
-Only songs with a Creative Commons or public domain licence are shown. Nobody's computer is searched, and nothing is shared from yours.
+Only songs with a Creative Commons or public domain licence, or that the artist lets people download, are shown. Nobody's computer is searched, and nothing is shared from yours.
 
 ## What the licences let you do
 
@@ -25,6 +29,7 @@ Only songs with a Creative Commons or public domain licence are shown. Nobody's 
 | **BY** | Do anything, if you name the artist |
 | **NC** in the label | Share it, but not make money with it |
 | **ND** in the label | Share it as it is, but not change it. That includes putting it behind a video |
+| **Free copy** | Keep it and play it. Ask the artist before you share it or use it in something |
 | **SA** in the label | Change it, if what you make is as free as it was |
 
 `Credits.txt`, beside the songs, keeps each one's artist, licence and page, so you can name them later. The licence comes from whoever put the song up. If you plan to use a song in something, look at its page first: **About it**, then **Open its page**.

@@ -23,8 +23,8 @@ import (
 // Free music: songs their makers let everyone have. Searches and downloads only go to the places below, and a
 // redirect to anywhere else is refused.
 var (
-	libraries = []string{"archive.org", "commons.wikimedia.org", "api.audius.co", "api.mixcloud.com", "itunes.apple.com", "ccmixter.org", "incompetech.com", "api.jamendo.com"}
-	keepers   = []string{".archive.org", "upload.wikimedia.org", "ccmixter.org", "incompetech.com", ".jamendo.com", "api.audius.co"}
+	libraries = []string{"archive.org", "commons.wikimedia.org", "api.audius.co", "api.mixcloud.com", "itunes.apple.com", "incompetech.com", "api.jamendo.com"}
+	keepers   = []string{".archive.org", "upload.wikimedia.org", "incompetech.com", ".jamendo.com", "api.audius.co"}
 	slots     = make(chan bool, 3) // three at a time
 	gets      sync.Map             // downloads under way: key -> cancel
 	writing   sync.Mutex

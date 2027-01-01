@@ -16,7 +16,7 @@ It opens a window in Chrome, Edge, Brave or Chromium if you have one, and a tab 
 ## Optional helpers
 
 - **ffmpeg** lets it play AVI, MKV, WMV, WMA and other formats browsers can't. Mac: `brew install ffmpeg`. Arch: `sudo pacman -S ffmpeg`. Windows: `winget install ffmpeg`.
-- **yt-dlp** opens many more sites. Install it, then turn it on in **Settings**. Some sites' terms don't allow it, YouTube's included.
+- **yt-dlp** opens many more sites, and [saves from YouTube and SoundCloud](Saving). Install it, then turn it on in **Settings**. Some sites' terms don't allow it, YouTube's included.
 
 Open EDX Player again after installing one.
 
@@ -36,6 +36,8 @@ Drag a panel by its name and it snaps to the others. Hold **Shift** to bring eve
 | Windows 11 and Windows Server, macOS 15 (Apple and Intel) | The real downloads on GitHub's own machines: opening, its window, playing with sound, skipping, Edge, Chrome and, on the Mac, Safari's engine. Not yet by a person at home |
 | FreeBSD | Built, not yet run |
 | Firefox | Not yet |
+| Saving with yt-dlp | The real yt-dlp, on files of our own. Not yet on YouTube or SoundCloud themselves |
+| Free music | The Internet Archive, Free Music Archive, Audius, Incompetech and Wikimedia Commons, for real. Jamendo with a stand-in |
 | Podcasts | Real ones in the web version: finding, opening and playing. Following and feeds with stand-ins |
 | YouTube, SoundCloud, Spotify, Discord, VRChat, LRCLIB | With stand-ins only, not the real services |
 | Free music | The real Internet Archive and Wikimedia Commons, in the web version: searching and playing. Downloading into the library with stand-ins |
