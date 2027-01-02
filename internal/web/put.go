@@ -14,9 +14,10 @@ import (
 
 // Songs sent here from another of your devices. They arrive a piece at a time and go where downloads go.
 type coming struct {
-	f  *os.File
-	n  int64
-	at time.Time
+	f   *os.File
+	n   int64
+	at  time.Time
+	dir string
 }
 
 var putKey = regexp.MustCompile(`^[a-z0-9]{8,40}$`)
@@ -48,9 +49,13 @@ func (s *Server) put(w http.ResponseWriter, r *http.Request) {
 			err = os.MkdirAll(dir, 0o755)
 		}
 		if err == nil {
+			tmp := dir
+			if Temp != "" { // Android's Music folder only takes finished songs
+				tmp = Temp
+			}
 			var f *os.File
-			if f, err = os.CreateTemp(dir, ".coming-*"); err == nil {
-				c = &coming{f: f}
+			if f, err = os.CreateTemp(tmp, ".coming-*"); err == nil {
+				c = &coming{f: f, dir: dir}
 				s.puts[key] = c
 			}
 		}
@@ -113,7 +118,7 @@ func (s *Server) putEnd(key string, f map[string]string) (any, error) {
 	os.Chmod(at, 0o644)
 	writing.Lock()
 	defer writing.Unlock()
-	to, err := s.keep(at, filepath.Dir(at), ext, map[string]string{"title": strings.TrimSuffix(f["name"], filepath.Ext(f["name"]))})
+	to, err := s.keep(at, c.dir, ext, map[string]string{"title": strings.TrimSuffix(f["name"], filepath.Ext(f["name"]))})
 	if err != nil {
 		return nil, err
 	}

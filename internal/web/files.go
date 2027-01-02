@@ -88,7 +88,7 @@ func (s *Server) real(p string) (string, error) {
 			return true_, nil
 		}
 	}
-	for _, r := range s.roots {
+	for _, r := range append([]string{s.shelf()}, s.roots...) {
 		rr, err := filepath.EvalSymlinks(r)
 		if err != nil {
 			continue

@@ -14,6 +14,14 @@ An episode you've reached the end of is marked as played. Right-click one, or ho
 
 Turn this off with **Remember my place in long things** in **Settings**.
 
+## Without internet
+
+Press the arrow beside an episode to download it. It then shows under **On this device** at the top of **Podcasts**, and plays with no connection. Your place carries over.
+
+Once you've played a downloaded episode to the end, the download is removed when the next thing starts. Turn that off with **Remove downloaded episodes once they're played** in **Settings**. Downloads stay out of your music library.
+
+This needs the app. The web version can't keep episodes.
+
 ## Good to know
 
 - Press **1×** on the deck to listen faster or slower.

@@ -21,6 +21,10 @@ It plays with the screen off and moves through the queue by itself, with its but
 
 That works because the sound goes straight to the iPhone's own player. Sound that goes through the equaliser would stop with the screen, so the equaliser, mixer and visuals are off until you turn them on in **Settings**.
 
+## Your things from your computer
+
+Your YouTube key, settings, playlists and songs can come straight from your computer: [Your other devices](Your-Other-Devices).
+
 ## What phones don't have
 
 | | Android | iPhone |

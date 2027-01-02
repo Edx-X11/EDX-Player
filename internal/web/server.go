@@ -347,6 +347,12 @@ func (s *Server) do(ctx context.Context, name string, body io.Reader) (any, erro
 		return s.search(ctx, q.Key, q.Text)
 	case "feed":
 		return s.feed(ctx, q.URL)
+	case "pod-get":
+		return ok, s.podGet(q.Key, q.URL)
+	case "pod-drop":
+		return ok, s.podDrop(q.URL)
+	case "pod-kept":
+		return s.podKept(), nil
 	case "free-look":
 		return s.freeLook(ctx, q.URL)
 	case "free-get":

@@ -3,6 +3,7 @@
 - [Getting started](Getting-Started)
 - [Searching](Searching)
 - [Phones](Phones)
+- [Your other devices](Your-Other-Devices)
 - [Podcasts](Podcasts)
 - [Saving from websites](Saving)
 - [Free music](Free-Music)

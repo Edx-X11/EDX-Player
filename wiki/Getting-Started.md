@@ -38,6 +38,7 @@ Drag a panel by its name and it snaps to the others. Hold **Shift** to bring eve
 | Firefox | Not yet |
 | Saving with yt-dlp | The real yt-dlp, on files of our own. Not yet on YouTube or SoundCloud themselves |
 | Free music | The Internet Archive, Free Music Archive, Audius, Incompetech and Wikimedia Commons, for real. Jamendo with a stand-in |
+| Sending to another device | Between copies on one computer, and the web version. Not yet between a real phone and a real computer |
 | Podcasts | Real ones in the web version: finding, opening and playing. Following and feeds with stand-ins |
 | YouTube, SoundCloud, Spotify, Discord, VRChat, LRCLIB | With stand-ins only, not the real services |
 | Free music | The real Internet Archive and Wikimedia Commons, in the web version: searching and playing. Downloading into the library with stand-ins |

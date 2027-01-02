@@ -271,69 +271,8 @@ func (s *Server) bring(ctx context.Context, u string, f map[string]string, g *go
 	}
 	defer os.Remove(t.Name())
 	defer t.Close()
-	b, told := make([]byte, 64<<10), time.Time{}
-	for try := 0; ; { // a line that breaks is picked up where it stopped
-		from, body := g.N, a.Body
-		idle := time.AfterFunc(time.Minute, func() { body.Close() })
-		err := error(nil)
-		for err == nil {
-			var n int
-			n, err = body.Read(b)
-			idle.Reset(time.Minute)
-			if g.N == 0 && n > 0 && strings.HasPrefix(http.DetectContentType(b[:n]), "text/") {
-				idle.Stop()
-				return "", errors.New("what came back wasn't a song")
-			}
-			if n > 0 {
-				if _, e := t.Write(b[:n]); e != nil {
-					idle.Stop()
-					return "", errors.New("it couldn't be written. Is the disk full?")
-				}
-				if g.N += int64(n); g.N > most {
-					idle.Stop()
-					return "", errors.New("that's too big to be a song")
-				}
-			}
-			if time.Since(told) > 250*time.Millisecond {
-				told = time.Now()
-				s.tell("free", *g)
-			}
-		}
-		idle.Stop()
-		body.Close()
-		if err == io.EOF && (g.Of == 0 || g.N >= g.Of) {
-			break
-		}
-		if g.N > from {
-			try = 0
-		}
-		for {
-			if try++; try > 5 || g.Of == 0 || g.N == 0 || ctx.Err() != nil {
-				return "", errors.New("the connection was lost part way")
-			}
-			select {
-			case <-time.After(time.Duration(try) * 2 * time.Second):
-			case <-ctx.Done():
-				return "", ctx.Err()
-			}
-			n, err := s.fetch(ctx, u, keepers, g.N)
-			if err != nil {
-				continue
-			}
-			if n.StatusCode != http.StatusPartialContent { // it only gives the whole thing, so start again
-				if _, err := t.Seek(0, io.SeekStart); err != nil || t.Truncate(0) != nil {
-					n.Body.Close()
-					return "", errors.New("it couldn't be written. Is the disk full?")
-				}
-				g.N = 0
-			}
-			a = n
-			defer a.Body.Close()
-			break
-		}
-	}
-	if g.N == 0 || (g.Of > 0 && g.N != g.Of) {
-		return "", errors.New("it stopped before the end")
+	if err := s.pull(ctx, a, func(n int64) (*http.Response, error) { return s.fetch(ctx, u, keepers, n) }, t, g, most); err != nil {
+		return "", err
 	}
 	if err := t.Close(); err != nil {
 		return "", errors.New("it couldn't be written. Is the disk full?")
@@ -355,6 +294,75 @@ func (s *Server) bring(ctx context.Context, u string, f map[string]string, g *go
 		c.Close()
 	}
 	return to, nil
+}
+
+// pull writes what's coming into t. A line that breaks is picked up where it stopped, by asking more for the rest.
+func (s *Server) pull(ctx context.Context, a *http.Response, more func(from int64) (*http.Response, error), t *os.File, g *got, most int64) error {
+	defer func() { a.Body.Close() }()
+	b, told := make([]byte, 64<<10), time.Time{}
+	for try := 0; ; { // a line that breaks is picked up where it stopped
+		from, body := g.N, a.Body
+		idle := time.AfterFunc(time.Minute, func() { body.Close() })
+		err := error(nil)
+		for err == nil {
+			var n int
+			n, err = body.Read(b)
+			idle.Reset(time.Minute)
+			if g.N == 0 && n > 0 && strings.HasPrefix(http.DetectContentType(b[:n]), "text/") {
+				idle.Stop()
+				return errors.New("what came back wasn't a song")
+			}
+			if n > 0 {
+				if _, e := t.Write(b[:n]); e != nil {
+					idle.Stop()
+					return errors.New("it couldn't be written. Is the disk full?")
+				}
+				if g.N += int64(n); g.N > most {
+					idle.Stop()
+					return errors.New("that's too big to be a song")
+				}
+			}
+			if time.Since(told) > 250*time.Millisecond {
+				told = time.Now()
+				s.tell("free", *g)
+			}
+		}
+		idle.Stop()
+		body.Close()
+		if err == io.EOF && (g.Of == 0 || g.N >= g.Of) {
+			break
+		}
+		if g.N > from {
+			try = 0
+		}
+		for {
+			if try++; try > 5 || g.Of == 0 || g.N == 0 || ctx.Err() != nil {
+				return errors.New("the connection was lost part way")
+			}
+			select {
+			case <-time.After(time.Duration(try) * 2 * time.Second):
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+			n, err := more(g.N)
+			if err != nil {
+				continue
+			}
+			if n.StatusCode != http.StatusPartialContent { // it only gives the whole thing, so start again
+				if _, err := t.Seek(0, io.SeekStart); err != nil || t.Truncate(0) != nil {
+					n.Body.Close()
+					return errors.New("it couldn't be written. Is the disk full?")
+				}
+				g.N = 0
+			}
+			a = n
+			break
+		}
+	}
+	if g.N == 0 || (g.Of > 0 && g.N != g.Of) {
+		return errors.New("it stopped before the end")
+	}
+	return nil
 }
 
 // keep names a finished download, puts it in its folder and makes sure the library looks there.

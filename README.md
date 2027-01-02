@@ -16,7 +16,8 @@ Themed with <a href="https://github.com/Edx-X11/E_DX-Rose">E_DX Rose</a>, script
 | **YouTube and SoundCloud** | Paste a link. They play in their own players, driven by EDX Player's controls |
 | **Spotify** | With Premium and a free client ID of your own. [How](wiki/Spotify.md) |
 | **The whole internet** | One search for Audius, Mixcloud, live concerts, radio, free music and a taster of nearly everything ever released. Add YouTube and Spotify and it looks there too. [How](wiki/Searching.md) |
-| **Podcasts** | Search for a show and follow it. New episodes appear by themselves, and each carries on where you stopped. [How](wiki/Podcasts.md) |
+| **Podcasts** | Search for a show and follow it. New episodes appear by themselves, and each carries on where you stopped. Download them for when there's no internet. [How](wiki/Podcasts.md) |
+| **Your other devices** | Send settings, playlists and songs to your phone with a short code. [How](wiki/Your-Other-Devices.md) |
 | **Saving** | Keep the sound or the video from YouTube and SoundCloud, through yt-dlp. [How](wiki/Saving.md) |
 | **Free music** | Search for songs whose makers let everyone have them, hear them, and download them. [How](wiki/Free-Music.md) |
 | **Torrents** | Paste a magnet link and it plays while it arrives. Every square in the Swarm panel is a piece |
