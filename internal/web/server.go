@@ -359,6 +359,8 @@ func (s *Server) do(ctx context.Context, name string, body io.Reader) (any, erro
 		return ok, s.freeGet(q.Key, q.URL, q.Form)
 	case "keep":
 		return ok, s.save(q.Key, q.URL, q.Text, q.Form)
+	case "near":
+		return near(), nil
 	case "put-end":
 		return s.putEnd(q.Key, q.Form)
 	case "free-stop":

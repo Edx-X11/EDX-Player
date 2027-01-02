@@ -3,10 +3,12 @@ package web
 import (
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -125,4 +127,29 @@ func (s *Server) putEnd(key string, f map[string]string) (any, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return map[string]any{"path": to, "roots": s.roots}, nil
+}
+
+// near gives this device's addresses on its own network. Browsers hide them behind made-up names, which not every
+// phone and router can look up, so two devices in one room could fail to find each other.
+func near() []string {
+	out := []string{}
+	add := func(ip net.IP) {
+		if v := ip.To4(); v != nil && v.IsPrivate() && len(out) < 4 && !slices.Contains(out, v.String()) {
+			out = append(out, v.String())
+		}
+	}
+	// the one that leads out. Nothing is sent: this only asks the system which way it would go
+	if c, err := net.Dial("udp4", "192.0.2.1:9"); err == nil {
+		if a, ok := c.LocalAddr().(*net.UDPAddr); ok {
+			add(a.IP)
+		}
+		c.Close()
+	}
+	l, _ := net.InterfaceAddrs() // phones may not say
+	for _, a := range l {
+		if n, ok := a.(*net.IPNet); ok {
+			add(n.IP)
+		}
+	}
+	return out
 }

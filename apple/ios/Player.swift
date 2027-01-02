@@ -82,7 +82,9 @@ final class Model: ObservableObject {
         let steps: [(Double, String, String)] = [
             (14, "start", "JSON.stringify([Main.ready,Library.items.length,Host.info.platform])"),
             (15, "play", "Player.replace(Library.items),1"),
+            (16, "looking", "(async()=>{const p=new RTCPeerConnection();p.createDataChannel('x');await p.setLocalDescription(await p.createOffer());await wait(2500);window.ways=(p.localDescription.sdp.match(/a=candidate.*/g)||['none']).join(' ; ');window.nearby=(await Host.call('near')).join()})(),1"),
             (20, "playing", "JSON.stringify([Player.deck.time,Player.paused,!!Player.deck.ext,Player.now.title])"),
+            (21, "ways", "nearby + ' : ' + ways"),
             (21, "near the end", "Player.seek(Player.deck.duration-14),1"),
         ]
         var out: [String: String] = [:]

@@ -54,7 +54,25 @@ async def main():
     d = await ev("(async()=>{const l=(await Free.find('rain','',1)).list.filter(i=>i.size&&i.size<9e6);if(!l[0])return 'none';await Free.get(l[0]);for(let n=0;n<80;n++){await wait(500);if(!['waiting','going'].includes(Free.jobs[0].state))break}const j=Free.jobs[0];return [j.state,j.error,j.path]})()"); print('     a free download', d); files = adb('shell', 'ls', '-l', '/sdcard/Music/EDX\\ Player/', '/sdcard/Download/'); print(files)
     if isinstance(d, list) and d[0] != 'failed': ok('a download lands in Music', d[0] == 'done' and await until("Library.items.some(i=>typeof i.free==='string')", 10) and str(d[2]).split('/')[-1] in files, d)
     elif isinstance(d, list) and 'reached' not in str(d[1]) and 'answered' not in str(d[1]): ok('a download lands in Music', False, d)
+    if os.environ.get('PLAYER'): await sent(ev, until)
     log = adb('logcat', '-d'); open('shots/log.txt', 'w').write(log); crash = [l for l in log.splitlines() if 'AndroidRuntime' in l and ID in l or 'chromium' in l and 'Uncaught' in l]; ok('no crashes', not crash, crash[:4])
+async def sent(ev, until):
+    """From the real program on this computer to the phone, over the network between them. Only the introduction is a stand-in."""
+    from playwright.async_api import async_playwright
+    R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); M = '/tmp/pc-music'; os.makedirs(M, exist_ok=True); subprocess.run(['cp', R + '/web/songs/clyde.mp3', M + '/Sent over.mp3'], check=True); env = {**os.environ, 'EDX_PLAYER_TEST': '1'}
+    procs = [subprocess.Popen(['/tmp/fake', '47831', M], env=env), subprocess.Popen([os.environ['PLAYER'], '--serve', '--folder', '/tmp/pc'], stdout=subprocess.PIPE, text=True, env=env)]; adb('reverse', 'tcp:47831', 'tcp:47831'); meet = "Patch.TRACKERS.splice(0,9,'ws://127.0.0.1:47831/ws');PatchRelay.RELAYS.splice(0,99);"
+    print('     the phone says it is at', await ev("Host.call('near')"), 'and its web viewer says', await ev("(async()=>{const p=new RTCPeerConnection();p.createDataChannel('x');await p.setLocalDescription(await p.createOffer());await wait(2000);return p.localDescription.sdp.match(/a=candidate.*/g)})()"))
+    try:
+        async with async_playwright() as pw:
+            b = await pw.chromium.launch(channel='chromium'); q = await b.new_page(); await q.goto(procs[1].stdout.readline().strip())
+            for _ in range(60):
+                if await q.evaluate("typeof Main==='object'&&!!Main.ready"): break
+                await q.wait_for_timeout(500)
+            print('     the computer says', await q.evaluate("Host.call('near')")); code = await q.evaluate("(async()=>{" + meet + f"await Library.root({json.dumps(M)},true);while(!Library.items.some(i=>i.kind==='file'))await wait(200);Settings.set('youtubeKey','AIza-pretend');Library.lists.push({{id:'l1',name:'From the PC',items:Library.items.filter(i=>i.kind==='file').map(i=>({{...i}}))}});Library.saveLists();Carry.give({{setup:true,secrets:true,lists:true,songs:Library.items.filter(i=>i.kind==='file')}});await wait(1500);return document.querySelector('.code-big').textContent}})()")
+            adb('shell', f"am start -n {ID}/.MainActivity -a android.intent.action.VIEW -d edxplayer://get/{code.replace('-', '')}"); ok('a scanned code opens the app with it filled in', await until(f"document.querySelector('.code-in')?.value==={json.dumps(code)}", 20)); await ev(meet + "document.querySelector('dialog form').requestSubmit()"); say = "document.querySelector('dialog [role=status]')?.textContent||''"
+            ok('the phone and the computer find each other', await until(f"({say}).includes('wants to send')", 40), (await ev(say), await q.evaluate(say))); shot('offer'); await ev("[...document.querySelectorAll('dialog .main')].at(-1).click()"); ok('everything arrives', await until(f"({say}).includes('Done.')", 60), (await ev(say), await q.evaluate(say))); shot('sent'); await ev("[...document.querySelectorAll('dialog .main')].at(-1).click()"); await asyncio.sleep(4)
+            ok('the key and the playlist are on the phone', await until("typeof Main==='object'&&Main.ready&&Settings.v.youtubeKey==='AIza-pretend'&&Library.lists.some(l=>l.name==='From the PC'&&l.items.length===1&&Library.has(l.items[0]))", 30), await ev('JSON.stringify(Library.lists)')); ok('the song is in the Music folder', 'Sent over.mp3' in adb('shell', 'ls', '/sdcard/Music/EDX\\ Player/'), adb('shell', 'ls', '-R', '/sdcard/Music')); await ev("Player.add([{...Library.items.find(i=>/Sent over/.test(i.src))}],'now')"); ok('and plays', await until("/Sent over/.test(Player.now?.src)&&Player.deck.time>1"))
+    finally: [x.kill() for x in procs]
 def ok_(v, n): ok(n, v); return v
 try: asyncio.run(main())
 except Exception as e: ok('finished', False, repr(e))
