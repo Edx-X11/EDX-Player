@@ -65,6 +65,8 @@ const short = t => clock(t).replace(/\s?[AP]\.?M\.?$/i, '');
 const dayName = t => { const d = new Date(t), n = new Date(), y = new Date(n - 864e5); return d.toDateString() === n.toDateString() ? 'Today' : d.toDateString() === y.toDateString() ? 'Yesterday' : d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', ...(d.getFullYear() === n.getFullYear() ? {} : { year: 'numeric' }) }); };
 const bytes = n => n < 1000 ? Math.round(n) + ' B' : n < 1e6 ? Math.round(n / 1e3) + ' kB' : n < 1e9 ? (n / 1e6).toFixed(1) + ' MB' : (n / 1e9).toFixed(2) + ' GB';
 const copyText = async t => { try { await navigator.clipboard.writeText(t); } catch { const a = h('textarea', { value: t }); (document.querySelector('dialog[open]') || document.body).append(a); a.select(); document.execCommand('copy'); a.remove(); } toast('Copied'); };
+/** An address's %20s as people write them, or as it came when they're broken. */
+const plainly = s => { try { return decodeURIComponent(s); } catch { return s; } };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 /** Runs soon, once, however often it's asked. */
 const soon = (f, ms = 0) => { let t = 0; const g = () => { if (!t) t = ms ? setTimeout(() => { t = 0; f(); }, ms) : requestAnimationFrame(() => { t = 0; f(); }); }; g.flush = () => { if (t && ms) { clearTimeout(t); t = 0; f(); } }; return g; };
