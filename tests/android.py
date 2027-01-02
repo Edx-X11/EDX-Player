@@ -59,8 +59,8 @@ async def main():
 async def sent(ev, until):
     """From the real program on this computer to the phone, over the network between them. Only the introduction is a stand-in."""
     from playwright.async_api import async_playwright
-    R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); M = '/tmp/pc-music'; os.makedirs(M, exist_ok=True); subprocess.run(['cp', R + '/web/songs/clyde.mp3', M + '/Sent over.mp3'], check=True); env = {**os.environ, 'EDX_PLAYER_TEST': '1'}
-    procs = [subprocess.Popen(['/tmp/fake', '47831', M], env=env), subprocess.Popen([os.environ['PLAYER'], '--serve', '--folder', '/tmp/pc'], stdout=subprocess.PIPE, text=True, env=env)]; adb('reverse', 'tcp:47831', 'tcp:47831'); meet = "Patch.TRACKERS.splice(0,9,'ws://127.0.0.1:47831/ws');PatchRelay.RELAYS.splice(0,99);"
+    R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); M = '/tmp/pc-music'; os.makedirs(M, exist_ok=True); subprocess.run(['cp', R + '/web/songs/clyde.mp3', M + '/Sent over.mp3'], check=True); F = '/tmp/stand-in'; os.makedirs(F, exist_ok=True); subprocess.run(['cp', R + '/web/songs/clyde.mp3', F + '/01 a.mp3'], check=True); env = {**os.environ, 'EDX_PLAYER_TEST': '1'}
+    procs = [subprocess.Popen(['/tmp/fake', '47831', F], env=env), subprocess.Popen([os.environ['PLAYER'], '--serve', '--folder', '/tmp/pc'], stdout=subprocess.PIPE, text=True, env=env)]; adb('reverse', 'tcp:47831', 'tcp:47831'); meet = "Patch.TRACKERS.splice(0,9,'ws://127.0.0.1:47831/ws');PatchRelay.RELAYS.splice(0,99);"
     print('     the phone says it is at', await ev("Host.call('near')"), 'and its web viewer says', await ev("(async()=>{const p=new RTCPeerConnection();p.createDataChannel('x');await p.setLocalDescription(await p.createOffer());await wait(2000);return p.localDescription.sdp.match(/a=candidate.*/g)})()"))
     try:
         async with async_playwright() as pw:
